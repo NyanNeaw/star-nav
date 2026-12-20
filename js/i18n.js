@@ -1,105 +1,149 @@
-/* Every string the page shows, Thai first. Thai copy is neutral (no ครับ/ค่ะ). */
-export const STR = {
+/* Words. Thai first; English with the toggle. Plain, short, no particles. */
+const S = {
   th: {
-    tabFind: 'หาตำแหน่ง', tabHand: 'คิดเอง', tabSim: 'จำลอง',
-    modeCam: 'กล้อง', modePhoto: 'รูปถ่าย', modeAngles: 'มุมดาว',
-    stLoading: 'กำลังโหลดดาว', stReady: 'พร้อม', stSolving: 'กำลังหาดาว', stHolding: 'ถือนิ่ง ๆ', stDone: 'ได้ตำแหน่ง', stNoStars: 'ดาวไม่พอ',
-    start: 'เริ่ม', startTip: 'เปิดกล้องหลังและเซนเซอร์ความเอียง',
-    shoot: 'ถ่ายฟ้า', shootTip: 'ถือนิ่ง 3 วินาที แอปจะรวมภาพและอ่านความเอียง',
-    holdStill: 'ถือนิ่ง ๆ อีก {s} วินาที', camHint: 'ชี้กล้องขึ้นฟ้าส่วนที่มืดที่สุด\nถือเครื่องแนวตั้ง',
-    camDenied: 'เปิดกล้องไม่ได้', camDeniedText: 'อนุญาตกล้องใน Safari แล้วลองใหม่ หรือใช้แท็บรูปถ่าย',
-    motionDenied: 'อ่านความเอียงไม่ได้', motionDeniedText: 'อนุญาต "การเคลื่อนไหวและการวางแนว" ให้ Safari แล้วลองใหม่',
-    turnNext: 'หันขวา 90° แล้วถ่ายอีกครั้ง', turnLeft: 'อีก {n} ภาพ', turnedDone: 'ครบรอบแล้ว ถ่ายเพิ่มได้ถ้าอยากแม่นขึ้น',
-    oneShotWarn: 'ภาพเดียวยังพลาดได้ราว 100 กม. เพราะความเอียงของเครื่องเพี้ยน หมุนแล้วถ่ายให้ครบ 4 ทิศเพื่อหักล้าง',
-    noStars: 'เจอดาวไม่พอ', noStarsText: 'ชี้ไปที่ฟ้ามืดกว่านี้ ห่างไฟและพระจันทร์ หรือถือนิ่งนานขึ้น',
-    youAre: 'คุณอยู่ที่', plusMinus: 'คลาดราว ± {d}', fromShots: '{n} ภาพ · {m} ดวง', newSession: 'เริ่มใหม่',
-    gravFix: 'แก้ทิศแรงโน้มถ่วงแล้ว {d}', noGravFix: 'นอกพื้นที่ตารางแรงโน้มถ่วง อาจคลาดอีกราว 200 ม.',
-    choosePhoto: 'เลือกรูป', photoTip: 'ใช้เลนส์ 1× รูปจากแอปกล้องของ iPhone ตรง ๆ จะมีเวลาและความเอียงติดมา',
-    photoEmpty: 'เลือกรูปฟ้ากลางคืน\nจากเครื่อง',
-    noTime: 'รูปนี้ไม่บอกเวลา ใส่เวลาที่ถ่ายด้านล่าง', noTilt: 'รูปนี้ไม่มีค่าความเอียง จึงบอกได้ว่าเป็นดาวอะไร แต่ยังบอกตำแหน่งไม่ได้',
-    noTiltWhy: 'ตำแหน่งมาจากมุมระหว่างดาวกับทิศ "ขึ้น" ถ้าไม่รู้ว่ากล้องเอียงเท่าไร ทุกจุดบนโลกที่เห็นดาวชุดนี้ก็เป็นคำตอบได้หมด',
-    tiltManual: 'ใส่ความเอียงเอง', pitch: 'ก้ม-เงย β (°)', roll: 'เอียงข้าง γ (°)', tiltTip: 'ค่า β และ γ แบบ deviceorientation ของเว็บ อ่านได้จากแอปวัดระดับ',
-    photoTime: 'เวลาที่ถ่าย', tz: 'เขตเวลา (ชม.)', solvePhoto: 'หาดาว', solvedStars: 'รู้จัก {m} ดวง · ฟ้ากว้าง {fov}°',
-    centreAt: 'กลางภาพ RA {ra}°, Dec {dec}°',
-    anglesHint: 'วัดมุมเงยของดาวสองดวงขึ้นไป หรือดาวเหนือหนึ่งดวง', star: 'ดาว', altitude: 'มุมเงย (°)', measure: 'วัด',
-    measureTip: 'เล็งขอบบนของเครื่องไปที่ดาว แล้วแตะ', addStar: 'เพิ่มดาว', workOut: 'คำนวณ',
-    polarisRange: 'ละติจูดอยู่ระหว่าง {a}° ถึง {b}°', polarisNeedLon: 'ต้องมีดาวอีกหนึ่งดวงจึงหาลองจิจูดได้',
-    mirror: 'อีกคำตอบหนึ่ง (กระจกเงา): {p}', when: 'เวลา', now: 'ตอนนี้',
-    dest: 'ปลายทาง', destTip: 'ใส่พิกัดหรือเลือกจังหวัด', distance: 'ระยะทาง', heading: 'มุ่งหน้า', km: 'กม.',
-    handTitle: 'ทำตามทีละขั้น', handExample: 'ตัวอย่าง (ข้อมูลจำลอง)', handUseLast: 'จากผลล่าสุดของคุณ', handNone: 'ยังไม่มีผลจากกล้อง ใช้ตัวอย่างไปก่อน',
-    handCheck: 'ตรวจ', handOk: 'ตรง', handOff: 'ยังไม่ตรง', handGiven: 'ค่าที่แอปให้',
-    handTwo: 'ดาวสองดวง', handPolaris: 'ดาวเหนือ + อีกดวง', handDest: 'ระยะและทิศ', handAnswer: 'คำตอบมือ', handVsApp: 'ห่างจากคำตอบแอป {d}',
-    simBanner: 'ทุกอย่างในหน้านี้เป็นการจำลอง ไม่ใช่การวัดจริง', simTitle: 'ความแม่นที่คาดได้', simStand: 'ขาตั้ง', simHand: 'ถือมือ',
-    simShots: 'จำนวนภาพ', simSecs: 'วินาทีต่อภาพ', simWander: 'ไบแอสเลื่อน (µg)', simClock: 'นาฬิกาคลาด (วินาที)', simSway: 'มือไหว (µg)',
-    simGrid: 'แก้ทิศแรงโน้มถ่วง', simRun: 'เริ่มจำลอง', simRunning: 'กำลังจำลอง {a}/{b}', simMedian: 'ค่ากลาง', simResult: 'ผลจำลอง', simP90: '90% อยู่ภายใน', simTrials: '{n} รอบ',
-    simEmpty: 'ตั้งค่าแล้วกดเริ่มจำลอง ผลจะเป็นกราฟการกระจายของความคลาด',
-    settings: 'ตั้งค่า', pressure: 'ความดัน (hPa)', temp: 'อุณหภูมิ (°C)', dut1: 'DUT1 (วินาที)', dut1Tip: 'เว้นว่างให้ใช้ตาราง IERS ในเครื่อง (ถึง ธ.ค. 2027)',
-    dut1Unknown: 'เลยตาราง IERS แล้ว ใส่ DUT1 เองจะแม่นขึ้น (คลาดได้ถึง 0.9 วินาที ≈ 400 ม.)',
-    dovOn: 'แก้ทิศแรงโน้มถ่วง (ไทย)', sensorLog: 'บันทึกเซนเซอร์', sensorLogTip: 'วางเครื่องนิ่งบนโต๊ะ บันทึก แล้วส่งไฟล์ (การทดสอบ T2)',
-    speedTest: 'ทดสอบความเร็ว', speedTip: 'หาดาวในฟ้าจำลอง 200 ภาพบนเครื่องนี้ (การทดสอบ T6)', speedRun: 'เริ่มทดสอบ',
-    logStart: 'เริ่มบันทึก', logStop: 'หยุดและบันทึกไฟล์', sources: 'ที่มาของข้อมูล', close: 'ปิด', cancel: 'ยกเลิก', reset: 'เริ่มใหม่',
-    resetQ: 'ล้างภาพที่ถ่ายไว้?', resetText: 'ภาพทั้ง {n} ภาพในรอบนี้จะหายไป', copied: 'คัดลอกแล้ว', saved: 'บันทึกแล้ว',
-    offlineReady: 'ใช้ได้แบบออฟไลน์', theme: 'ธีม', lang: 'English', langTip: 'Switch to English',
-    errTitle: 'มีบางอย่างผิดพลาด', errText: 'ลองอีกครั้ง ถ้ายังไม่ได้ ส่งรายละเอียดด้านล่างให้ผู้พัฒนา',
-    north: 'เหนือ', east: 'ตะวันออก', south: 'ใต้', west: 'ตะวันตก',
+    appName: 'Star Nav',
+    // status
+    stLoading: 'กำลังเตรียม', stReady: 'พร้อม', stHold: 'ถือนิ่ง ๆ', stSolving: 'กำลังหาดาว', stNoCam: 'ไม่มีกล้อง', stDemo: 'เดโม (จำลอง)', stSimFeed: 'กล้องจำลอง',
+    // sky screen
+    aimHint: 'ชี้ฟ้าแล้วกดถ่าย ถือนิ่ง 3 วินาที', aimSub: 'ถ่ายครบ 4 ทิศจะแม่นขึ้นมาก', aimNext: 'หันไปอีกทิศแล้วถ่ายต่อ',
+    aimLeft: 'อีก {n} ทิศ', aimDone: 'ครบ 4 ทิศแล้ว ถ่ายเพิ่มได้อีก',
+    holdSecs: 'ถือนิ่ง {n}', shutter: 'ถ่ายฟ้า', openPhoto: 'เปิดรูป', tools: 'เครื่องมือ', settings: 'ตั้งค่า', redMode: 'โหมดแดง',
+    tilt: 'เงย {a}°', facing: 'หัน{d}',
+    dirN: 'เหนือ', dirE: 'ตะวันออก', dirS: 'ใต้', dirW: 'ตะวันตก', dirNE: 'ตะวันออกเฉียงเหนือ', dirSE: 'ตะวันออกเฉียงใต้', dirSW: 'ตะวันตกเฉียงใต้', dirNW: 'ตะวันตกเฉียงเหนือ',
+    pipN: 'น', pipE: 'อ', pipS: 'ต', pipW: 'ตก',
+    noCamTitle: 'เปิดกล้องไม่ได้', noCamText: 'อนุญาตให้ Safari ใช้กล้อง: การตั้งค่า › Safari › กล้อง แล้วเปิดหน้านี้ใหม่ หรือใช้รูปที่ถ่ายไว้แล้ว',
+    noCamTry: 'ลองอีกครั้ง', tryDemo: 'ดูเดโม',
+    motionTitle: 'อ่านความเอียงไม่ได้', motionText: 'ไม่มีความเอียงก็บอกชื่อดาวได้ แต่บอกตำแหน่งไม่ได้ อนุญาต "การเคลื่อนไหวและการวางแนว" ให้ Safari แล้วลองใหม่',
+    // answer
+    nearYou: 'คุณอยู่ใกล้', around: 'คุณอยู่แถว', tooWide: 'ยังบอกชื่อที่ไม่ได้', tooWideSub: 'ความคลาดยังกว้างเกินกว่าจะบอกว่าใกล้ที่ไหน',
+    outside: 'นอกแผนที่ประเทศไทย', outsideSub: 'แผนที่ในเครื่องมีแค่ประเทศไทย ดูพิกัดด้านล่าง',
+    placeKind: ['เมืองใหญ่', 'ตัวเมือง', 'หมู่บ้าน', 'หมู่บ้าน', 'บ้าน'], placeAway: 'ห่าง{k} {d} ไปทาง{dir}', placeHere: 'อยู่ใน{k}',
+    nearestTown: 'ตัวเมืองที่ใกล้สุด: {n} {d}',
+    errLine: 'อาจคลาดได้ราว ±{d}', errOneShot: 'ภาพเดียวยังคลาดได้ราว ±{d} หันไปทิศอื่นแล้วถ่ายอีก {n} ภาพ',
+    showMap: 'ดูแผนที่', showMethod: 'ดูวิธีคิด', details: 'รายละเอียด', fromShots: 'จาก {n} ภาพ · ดาว {m} ดวง',
+    named: 'ดาวที่จำได้', shotsUsed: 'ภาพที่ใช้', gravity: 'แก้ทิศแรงโน้มถ่วง', gravityOff: 'นอกตารางแรงโน้มถ่วง อาจคลาดอีกราว 200 ม.',
+    takenAt: 'ถ่ายเมื่อ', tz: 'เขตเวลา', tzAuto: 'ตามเครื่อง', timeMissing: 'รูปนี้ไม่บอกเวลา ใส่เวลาที่ถ่าย', timeWrong: 'เวลานี้น่าจะผิด: ตอนนั้นที่นี่ดวงอาทิตย์อยู่สูง {a}° ฟ้ายังสว่าง',
+    useTime: 'ใช้เวลานี้', save: 'บันทึก', saved: 'บันทึกแล้ว', newSession: 'เริ่มใหม่', newQ: 'เริ่มใหม่?', newText: 'ภาพที่ถ่ายไว้ {n} ภาพจะไม่ถูกใช้แล้ว', newGo: 'เริ่มใหม่',
+    noTiltTitle: 'จำดาวได้ แต่ยังไม่รู้ว่าทางไหนคือข้างล่าง', noTiltText: 'ตำแหน่งมาจากมุมระหว่างดาวกับทิศ "ขึ้น" รูปนี้ไม่ได้บันทึกความเอียงของเครื่องไว้ ถ่ายด้วยกล้องในแอปจะได้ความเอียงมาด้วย',
+    namedStars: 'จำดาวได้ {n} ดวง', noStars: 'ไม่เจอดาวในภาพนี้', noStarsText: 'ลองชี้ไปที่ฟ้าโล่ง ไม่มีเมฆหรือแสงไฟ ใช้เลนส์ 1× และถือนิ่ง 3 วินาที',
+    tooFew: 'เจอจุดสว่าง {n} จุด แต่ยังจับคู่กับแผนที่ดาวไม่ได้', tooFewText: 'ต้องเห็นดาวอย่างน้อยราว 8 ดวง ลองถ่ายตรงที่ฟ้ามืดกว่านี้',
+    // map
+    back: 'กลับ', northUp: 'ทิศเหนืออยู่ด้านบน', compassOn: 'หมุนตามเข็มทิศ', youAreHere: 'คุณอยู่ในวงนี้',
+    tapMap: 'แตะแผนที่เพื่อปักหมุด', pinAway: '{d}', pinDir: 'ทิศ {b}° ({dir})', alreadyThere: 'คุณอาจอยู่ที่นั่นแล้ว',
+    compassFix: 'เข็มทิศแก้ด้วยดาวแล้ว', compassRaw: 'เข็มทิศของเครื่อง', compassNone: 'ไม่มีเข็มทิศ: ทิศเหนืออยู่ด้านบน', osm: '© OpenStreetMap contributors',
+    noMap: 'ยังไม่มีตำแหน่ง', noMapText: 'ถ่ายฟ้าก่อน แล้วจะเห็นตัวเองบนแผนที่', mapLoading: 'กำลังโหลดแผนที่',
+    // tools
+    toolsTitle: 'เครื่องมือ', tPhoto: 'เปิดรูปที่ถ่ายไว้', tPhotoSub: 'รูปจากแอปกล้อง ใช้เลนส์ 1×',
+    tAngles: 'ใส่มุมดาวเอง', tAnglesSub: 'วัดมุมเงยของดาว 2 ดวงขึ้นไป', tHand: 'คิดด้วยมือ', tHandSub: 'ทุกขั้นด้วยเครื่องคิดเลขวิทยาศาสตร์',
+    tSim: 'ความแม่นจำลอง', tSimSub: 'ลองเปลี่ยนค่าความคลาดแล้วดูผล', tSaved: 'ผลที่บันทึกไว้', tSavedSub: 'เปิดดูอีกครั้ง ใช้ได้แบบออฟไลน์',
+    tDemo: 'เดโมทั้งเรื่อง', tDemoSub: 'ข้อมูลจำลอง เล่นได้ในห้อง', tLang: 'English', tLangSub: 'Switch to English',
+    close: 'ปิด',
+    // angles
+    anglesTitle: 'ใส่มุมดาวเอง', anglesIntro: 'เลือกดาว แล้วใส่มุมเงยจากขอบฟ้า (องศา) ใช้ปุ่มเล็งเพื่อวัดด้วยขอบบนของโทรศัพท์',
+    star: 'ดาว', altitude: 'มุมเงย', measure: 'เล็ง', addStar: 'เพิ่มดาว', when: 'เวลา', now: 'ตอนนี้', findMe: 'หาตำแหน่ง',
+    anglesNeed: 'ต้องมีมุมเงยของดาวอย่างน้อย 2 ดวง', mirror: 'มีอีกจุดที่เข้ากันได้: {p}', polarisOnly: 'ดาวเหนืออย่างเดียวบอกได้แค่ละติจูด {a}° ถึง {b}°',
+    // hand
+    handTitle: 'คิดด้วยมือ', handTwo: 'ดาว 2 ดวง', handPolaris: 'ดาวเหนือ', handDest: 'ระยะทาง', handExample: 'ตัวอย่างจำลองที่เลย (ยังไม่มีผลจริง)', handFromLast: 'ใช้ค่าจากผลล่าสุดของคุณ',
+    handGiven: 'สิ่งที่ให้มา', handCheck: 'ค่าของคุณ', handAnswer: 'คำตอบที่คิดได้', handVsApp: 'ห่างจากคำตอบของแอป {d}', handNone: 'ยังไม่มีข้อมูล',
+    // sim
+    simTitle: 'ความแม่นจำลอง', simIntro: 'จำลองทั้งหมด ไม่ใช่ผลวัดจริง ใช้กระบวนการเดียวกับแอป', simStand: 'ขาตั้ง', simHand: 'ถือมือ',
+    simShots: 'จำนวนภาพ', simSecs: 'วินาทีต่อภาพ', simWander: 'ไบแอสเลื่อน (µg)', simClock: 'นาฬิกาคลาด (วินาที)', simSway: 'มือสั่น (µg)', simGrid: 'แก้แรงโน้มถ่วง',
+    simRun: 'จำลอง', simRunning: 'กำลังจำลอง {a}/{b}', simMedian: 'ค่ากลาง', simP90: '90% อยู่ใน', simBanner: 'ผลจำลอง', simTrials: '{n} รอบ',
+    // saved
+    savedTitle: 'ผลที่บันทึกไว้', savedNone: 'ยังไม่มีผลที่บันทึกไว้ หลังได้คำตอบ ดึงแผ่นขึ้นแล้วกด "บันทึก"', open: 'เปิด', del: 'ลบ', delQ: 'ลบผลนี้?', delText: 'ลบแล้วเอาคืนไม่ได้',
+    // settings
+    settingsTitle: 'ตั้งค่า', lang: 'ภาษา', red: 'โหมดแดง', redSub: 'ทุกอย่างเป็นสีแดง ตาจะยังปรับกับความมืด', weather: 'อากาศ (ใช้คิดการหักเหของแสง)',
+    pressure: 'ความกดอากาศ (hPa)', temp: 'อุณหภูมิ (°C)', dut1: 'DUT1 (วินาที)', dut1Sub: 'เว้นว่างเพื่อใช้ตาราง IERS ในเครื่อง', grid: 'แก้ทิศแรงโน้มถ่วง (ไทย)',
+    sensorLog: 'บันทึกเซนเซอร์ (T2)', logStart: 'เริ่มบันทึก', logStop: 'หยุดและบันทึกไฟล์', speed: 'ทดสอบความเร็ว (T6)', speedRun: 'เริ่มทดสอบ',
+    tech: 'ข้อมูลทางเทคนิค', iers: 'ตาราง IERS ถึง {d}', catalog: 'แคตตาล็อกดาว {n} ดวง (HYG v4.1)', credits: 'ที่มา',
+    // errors
+    errTitle: 'มีบางอย่างผิดพลาด', errText: 'ลองอีกครั้ง ถ้ายังไม่ได้ ส่งข้อความด้านล่างให้ผู้พัฒนา',
+    offline: 'ใช้ได้แบบออฟไลน์', km: 'กม.', m: 'ม.', simulated: 'จำลอง', simulatedLong: 'ข้อมูลจำลอง ไม่ใช่ผลจริง',
+    // method
+    method: 'วิธีคิด', film: 'ดูแบบหนัง', filmSub: 'ราว 40 วินาที', steps: 'ดูทีละขั้น', stepsSub: 'ทีละขั้น พร้อมสูตรและตัวเลขของคุณ', methodFor: 'ของภาพนี้',
+    shootAgain: 'ถ่ายอีกครั้ง', backToSky: 'กลับไปที่ฟ้า', noTimeTitle: 'จำดาวได้แล้ว แต่ยังไม่รู้เวลาที่ถ่าย', tiltManual: 'ถ้ารู้มุมเอียงของเครื่องตอนถ่าย (β, γ องศา) ใส่ตรงนี้',
+    yourLat: 'ละติจูดของคุณ', polarisLonNeed: 'ดาวเหนือบอกได้แค่ละติจูด ใส่ดาวอีกดวงเพื่อรู้ลองจิจูด', centreNear: 'จุดกลางอยู่แถว {n}', yourPos: 'ตำแหน่งของคุณ',
+    errOnePhoto: 'รูปเดียวยังคลาดได้ราว ±{d} ถ่ายด้วยกล้องในแอปหลายทิศจะแม่นขึ้น',
+    stNoStarsSt: 'ไม่เจอดาว', stNoMatch: 'ยังจับคู่ดาวไม่ได้', stNamed: 'จำดาวได้ {n} ดวง', stFound: 'ได้ตำแหน่งแล้ว', stError: 'ผิดพลาด',
+    whenSub: 'เวลาของเครื่องนี้', simNone: 'ทุกรอบหาตำแหน่งไม่ได้ ลองเพิ่มจำนวนภาพ', langTh: 'ไทย', langEn: 'English', distance: 'ระยะทาง',
+    creditsText: 'ข้อมูลแผนที่ © OpenStreetMap contributors (ODbL) · แคตตาล็อกดาว HYG v4.1 (CC BY-SA) · ตาราง IERS · GGMplus (Curtin University) · ฟอนต์ Anuphan, IBM Plex Mono, Kanit (OFL)',
+    replay: 'ดูอีกครั้ง', next: 'ถัดไป', prev: 'ก่อนหน้า', skip: 'ข้าม',
   },
   en: {
-    tabFind: 'Find me', tabHand: 'By hand', tabSim: 'Simulate',
-    modeCam: 'Camera', modePhoto: 'Photo', modeAngles: 'Star angles',
-    stLoading: 'Loading stars', stReady: 'Ready', stSolving: 'Finding stars', stHolding: 'Hold still', stDone: 'Found you', stNoStars: 'Too few stars',
-    start: 'Start', startTip: 'Opens the back camera and the tilt sensor',
-    shoot: 'Shoot the sky', shootTip: 'Hold still for 3 s; the app stacks frames and reads the tilt',
-    holdStill: 'Hold still, {s} s', camHint: 'Point at the darkest part of the sky, phone upright',
-    camDenied: 'The camera won’t open', camDeniedText: 'Allow the camera for Safari and try again, or use the Photo tab',
-    motionDenied: 'No tilt reading', motionDeniedText: 'Allow "Motion & Orientation" for Safari and try again',
-    turnNext: 'Turn right 90° and shoot again', turnLeft: '{n} more', turnedDone: 'Full turn done. More shots make it sharper',
-    oneShotWarn: 'One shot can be ~100 km off: the phone’s tilt reading is off. Turn and shoot all 4 ways to cancel it',
-    noStars: 'Not enough stars', noStarsText: 'Aim at darker sky, away from lights and the Moon, or hold still longer',
-    youAre: 'You are here', plusMinus: 'About ± {d}', fromShots: '{n} shots · {m} stars', newSession: 'Start over',
-    gravFix: 'Gravity corrected by {d}', noGravFix: 'Outside the gravity grid: may be ~200 m further off',
-    choosePhoto: 'Choose photo', photoTip: 'Use the 1× lens. A photo straight from the iPhone Camera app keeps its time and tilt',
-    photoEmpty: 'Pick a night-sky photo from your phone',
-    noTime: 'This photo doesn’t say when it was taken. Enter the time below', noTilt: 'This photo has no tilt reading, so it names the stars but can’t place you',
-    noTiltWhy: 'Your position comes from the angle between the stars and "up". Without the camera’s tilt, every place that sees these stars fits',
-    tiltManual: 'Enter tilt yourself', pitch: 'Pitch β (°)', roll: 'Roll γ (°)', tiltTip: 'β and γ as in the web’s deviceorientation; a level app shows them',
-    photoTime: 'Taken at', tz: 'Time zone (h)', solvePhoto: 'Find stars', solvedStars: '{m} stars named · {fov}° field',
-    centreAt: 'Centre RA {ra}°, Dec {dec}°',
-    anglesHint: 'Measure the altitude of two or more stars, or of Polaris alone', star: 'Star', altitude: 'Altitude (°)', measure: 'Measure',
-    measureTip: 'Sight along the top edge of the phone at the star, then tap', addStar: 'Add star', workOut: 'Work it out',
-    polarisRange: 'Latitude is between {a}° and {b}°', polarisNeedLon: 'One more star gives the longitude',
-    mirror: 'The other (mirror) answer: {p}', when: 'Time', now: 'Now',
-    dest: 'Destination', destTip: 'Type coordinates or pick a province', distance: 'Distance', heading: 'Heading', km: 'km',
-    handTitle: 'Step by step', handExample: 'Example (simulated data)', handUseLast: 'From your last result', handNone: 'No camera result yet; here is an example',
-    handCheck: 'Check', handOk: 'Matches', handOff: 'Not yet', handGiven: 'Given by the app',
-    handTwo: 'Two stars', handPolaris: 'Polaris + one star', handDest: 'Distance and heading', handAnswer: 'Hand answer', handVsApp: '{d} from the app’s answer',
-    simBanner: 'Everything on this page is simulated, not measured', simTitle: 'Expected accuracy', simStand: 'On a stand', simHand: 'Handheld',
-    simShots: 'Shots', simSecs: 'Seconds per shot', simWander: 'Bias wander (µg)', simClock: 'Clock error (s)', simSway: 'Hand sway (µg)',
-    simGrid: 'Gravity correction', simRun: 'Run', simRunning: 'Running {a}/{b}', simMedian: 'Median', simResult: 'Simulated result', simP90: '90% within', simTrials: '{n} runs',
-    simEmpty: 'Set it up and press Run; you’ll get the spread of errors',
-    settings: 'Settings', pressure: 'Pressure (hPa)', temp: 'Temperature (°C)', dut1: 'DUT1 (s)', dut1Tip: 'Leave empty to use the IERS table on the phone (to Dec 2027)',
-    dut1Unknown: 'Past the IERS table: typing DUT1 helps (it can be 0.9 s ≈ 400 m off)',
-    dovOn: 'Gravity correction (Thailand)', sensorLog: 'Sensor log', sensorLogTip: 'Lay the phone still on a table, record, then send the file (test T2)',
-    speedTest: 'Speed test', speedTip: 'Identifies 200 simulated skies on this phone (test T6)', speedRun: 'Run test',
-    logStart: 'Start recording', logStop: 'Stop and save', sources: 'Data sources', close: 'Close', cancel: 'Cancel', reset: 'Start over',
-    resetQ: 'Clear the shots?', resetText: 'All {n} shots in this round will be gone', copied: 'Copied', saved: 'Saved',
-    offlineReady: 'Works offline', theme: 'Theme', lang: 'ไทย', langTip: 'เปลี่ยนเป็นภาษาไทย',
-    errTitle: 'Something went wrong', errText: 'Try again. If it keeps happening, send the details below',
-    north: 'N', east: 'E', south: 'S', west: 'W',
+    appName: 'Star Nav',
+    stLoading: 'Getting ready', stReady: 'Ready', stHold: 'Hold still', stSolving: 'Finding stars', stNoCam: 'No camera', stDemo: 'Demo (simulated)', stSimFeed: 'Simulated camera',
+    aimHint: 'Point at the sky and shoot. Hold still for 3 s', aimSub: 'Shooting 4 ways makes it much more accurate', aimNext: 'Turn to another side and shoot again',
+    aimLeft: '{n} more ways', aimDone: 'All 4 ways done. More shots still help',
+    holdSecs: 'Hold {n}', shutter: 'Shoot the sky', openPhoto: 'Open photo', tools: 'Tools', settings: 'Settings', redMode: 'Red mode',
+    tilt: '{a}° up', facing: 'facing {d}',
+    dirN: 'north', dirE: 'east', dirS: 'south', dirW: 'west', dirNE: 'north-east', dirSE: 'south-east', dirSW: 'south-west', dirNW: 'north-west',
+    pipN: 'N', pipE: 'E', pipS: 'S', pipW: 'W',
+    noCamTitle: 'The camera won’t open', noCamText: 'Let Safari use the camera: Settings › Safari › Camera, then reopen this page. Or use a photo you already took.',
+    noCamTry: 'Try again', tryDemo: 'Watch the demo',
+    motionTitle: 'No tilt reading', motionText: 'Without the tilt the app can name stars but can’t place you. Allow “Motion & Orientation” for Safari and try again.',
+    nearYou: 'You are near', around: 'You are around', tooWide: 'Too uncertain to name a place', tooWideSub: 'The error is still too wide to say what you are near',
+    outside: 'Outside the map of Thailand', outsideSub: 'The offline map covers Thailand only. Your coordinates are below',
+    placeKind: ['city', 'town', 'village', 'hamlet', 'house'], placeAway: '{d} {dir} of the {k}', placeHere: 'In the {k}',
+    nearestTown: 'Nearest town: {n} {d}',
+    errLine: 'Could be off by about ±{d}', errOneShot: 'One shot can be off by ±{d}. Turn and shoot {n} more',
+    showMap: 'Show map', showMethod: 'How it works', details: 'Details', fromShots: 'From {n} shots · {m} stars',
+    named: 'Stars named', shotsUsed: 'Shots used', gravity: 'Gravity correction', gravityOff: 'Outside the gravity grid: may be ~200 m further off',
+    takenAt: 'Taken at', tz: 'Time zone', tzAuto: 'from this phone', timeMissing: 'This photo has no time. Enter when it was taken', timeWrong: 'This time looks wrong: the Sun was {a}° up there, so the sky was light',
+    useTime: 'Use this time', save: 'Save', saved: 'Saved', newSession: 'Start over', newQ: 'Start over?', newText: 'The {n} shots so far will no longer be used', newGo: 'Start over',
+    noTiltTitle: 'Stars named, but which way is down?', noTiltText: 'Your position comes from the angle between the stars and “up”. This photo didn’t record the phone’s tilt. Shoot with the in-app camera to get it.',
+    namedStars: '{n} stars named', noStars: 'No stars found in this picture', noStarsText: 'Aim at clear sky away from clouds and lights, use the 1× lens and hold still for 3 s',
+    tooFew: '{n} bright spots found, but they don’t match the star map yet', tooFewText: 'About 8 stars are needed. Try a darker part of the sky',
+    back: 'Back', northUp: 'North is up', compassOn: 'Turning with the compass', youAreHere: 'You are in this circle',
+    tapMap: 'Tap the map to drop a pin', pinAway: '{d}', pinDir: '{b}° ({dir})', alreadyThere: 'You may already be there',
+    compassFix: 'Compass corrected by the stars', compassRaw: 'Phone compass', compassNone: 'No compass: north is up', osm: '© OpenStreetMap contributors',
+    noMap: 'No position yet', noMapText: 'Shoot the sky first, then you’ll see yourself on the map', mapLoading: 'Loading the map',
+    toolsTitle: 'Tools', tPhoto: 'Open a photo', tPhotoSub: 'From the Camera app, 1× lens',
+    tAngles: 'Type star angles', tAnglesSub: 'Altitudes of 2 or more stars', tHand: 'By hand', tHandSub: 'Every step on a scientific calculator',
+    tSim: 'Simulated accuracy', tSimSub: 'Change the errors and see the result', tSaved: 'Saved results', tSavedSub: 'Open them again, offline',
+    tDemo: 'The whole story', tDemoSub: 'Simulated data, works indoors', tLang: 'ภาษาไทย', tLangSub: 'เปลี่ยนเป็นภาษาไทย',
+    close: 'Close',
+    anglesTitle: 'Type star angles', anglesIntro: 'Pick a star and type its altitude above the horizon in degrees. Aim uses the phone’s top edge.',
+    star: 'Star', altitude: 'Altitude', measure: 'Aim', addStar: 'Add star', when: 'Time', now: 'Now', findMe: 'Find me',
+    anglesNeed: 'Altitudes of at least 2 stars are needed', mirror: 'Another place also fits: {p}', polarisOnly: 'Polaris alone gives latitude between {a}° and {b}°',
+    handTitle: 'By hand', handTwo: 'Two stars', handPolaris: 'Polaris', handDest: 'Distance', handExample: 'Simulated example at Loei (no real result yet)', handFromLast: 'Using your latest result',
+    handGiven: 'Given', handCheck: 'Yours', handAnswer: 'Your answer', handVsApp: '{d} from the app’s answer', handNone: 'Nothing yet',
+    simTitle: 'Simulated accuracy', simIntro: 'All simulated, not measured. Same pipeline as the app.', simStand: 'Stand', simHand: 'Handheld',
+    simShots: 'Shots', simSecs: 'Seconds per shot', simWander: 'Bias wander (µg)', simClock: 'Clock error (s)', simSway: 'Hand sway (µg)', simGrid: 'Gravity correction',
+    simRun: 'Simulate', simRunning: 'Simulating {a}/{b}', simMedian: 'Median', simP90: '90% within', simBanner: 'Simulated', simTrials: '{n} runs',
+    savedTitle: 'Saved results', savedNone: 'Nothing saved yet. After an answer, pull the sheet up and tap “Save”.', open: 'Open', del: 'Delete', delQ: 'Delete this result?', delText: 'It can’t be brought back',
+    settingsTitle: 'Settings', lang: 'Language', red: 'Red mode', redSub: 'Everything turns red so your eyes stay dark-adapted', weather: 'Weather (for refraction)',
+    pressure: 'Pressure (hPa)', temp: 'Temperature (°C)', dut1: 'DUT1 (s)', dut1Sub: 'Leave empty to use the built-in IERS table', grid: 'Gravity correction (Thailand)',
+    sensorLog: 'Sensor log (T2)', logStart: 'Start recording', logStop: 'Stop and save file', speed: 'Speed test (T6)', speedRun: 'Run test',
+    tech: 'Technical', iers: 'IERS table to {d}', catalog: 'Star catalogue: {n} stars (HYG v4.1)', credits: 'Credits',
+    errTitle: 'Something went wrong', errText: 'Try again. If it keeps happening, send the text below to the developer.',
+    offline: 'Works offline', km: 'km', m: 'm', simulated: 'simulated', simulatedLong: 'Simulated data, not a real result',
+    method: 'How it works', film: 'Watch the film', filmSub: 'About 40 seconds', steps: 'Step by step', stepsSub: 'One step at a time, with the formula and your numbers', methodFor: 'for this picture',
+    shootAgain: 'Shoot again', backToSky: 'Back to the sky', noTimeTitle: 'Stars named, but when was it taken?', tiltManual: 'If you know the phone’s tilt when it was taken (β, γ in degrees), enter it here',
+    yourLat: 'Your latitude', polarisLonNeed: 'Polaris gives latitude only. Add another star for longitude', centreNear: 'The centre is around {n}', yourPos: 'Your position',
+    errOnePhoto: 'One photo can be off by ±{d}. Shooting several ways with the in-app camera is much better',
+    stNoStarsSt: 'No stars', stNoMatch: 'No match yet', stNamed: '{n} stars named', stFound: 'Position found', stError: 'Error',
+    whenSub: 'This phone’s time', simNone: 'No run found a position. Try more shots', langTh: 'ไทย', langEn: 'English', distance: 'Distance',
+    creditsText: 'Map data © OpenStreetMap contributors (ODbL) · HYG v4.1 star catalogue (CC BY-SA) · IERS tables · GGMplus (Curtin University) · Fonts: Anuphan, IBM Plex Mono, Kanit (OFL)',
+    replay: 'Watch again', next: 'Next', prev: 'Back', skip: 'Skip',
   },
 };
-let lang = 'th';
-try { lang = localStorage.getItem('starnav.lang') || 'th'; } catch (e) {}
+
+let lang = localStorage.getItem('starnav.lang') || 'th';
 export const getLang = () => lang;
-export function setLang(l) { lang = l; try { localStorage.setItem('starnav.lang', l); } catch (e) {} applyStrings(); }
-export function t(key, vars = {}) {
-  let s = (STR[lang] && STR[lang][key]) ?? STR.th[key] ?? key;
-  for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', v);
+export function t(key, vars) {
+  let s = S[lang][key] ?? S.th[key] ?? key;
+  if (vars && typeof s === 'string') s = s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   return s;
 }
-export function applyStrings(root = document) {
-  document.documentElement.lang = lang;
-  root.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-  root.querySelectorAll('[data-tip]').forEach(el => { el.title = t(el.dataset.tip); if (!el.getAttribute('aria-label') || el.dataset.ariaFromTip) { el.setAttribute('aria-label', t(el.dataset.tip)); el.dataset.ariaFromTip = 1; } });
-  root.querySelectorAll('[data-ph]').forEach(el => { el.placeholder = t(el.dataset.ph); });
+export function setLang(l) {
+  lang = l; localStorage.setItem('starnav.lang', l);
+  document.documentElement.lang = l;
+  applyStrings();
   document.dispatchEvent(new Event('langchange'));
 }
+export function applyStrings(root = document) {
+  root.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  root.querySelectorAll('[data-t-label]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.tLabel)); el.title = t(el.dataset.tLabel); });
+  root.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = t(el.dataset.tPh); });
+}
+document.documentElement.lang = lang;

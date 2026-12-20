@@ -1,11 +1,18 @@
-/* Star Nav: the page. */
+/* Star Nav: shoot, answer, map. One continuous space: the live sky fills the
+   screen, the shot becomes the photo, the photo's stars light up, the answer
+   rises over it, and (later) the sky becomes the map. */
 import { t, setLang, getLang, applyStrings } from './i18n.js';
-import { $, icon, fillIcons, toast, dialog, ask, applyStarAccent, esc, calm } from './ui.js';
+import { $, esc, calm, icon, fillIcons, toast, dialog, ask, pullSheet, dist, dirName, latlon } from './ui.js';
 import { readExif, upFromAppleAccel, orientUp } from './exif.js';
 import { Sky, topEdgeAltitude } from './camera.js';
-import { upFromOrientation } from './locate.js';
+import { upFromOrientation, axisAltitude } from './locate.js';
 import { renderHand } from './handview.js';
-import { geodesicKm, distanceBearing, D2R, R2D } from './astro.js';
+import { loadPlaces, nearestPlace, gc } from './map.js';
+import * as store from './store.js';
+
+/* What is built so far. The method view, the demo and the map switch on in
+   later commits; until then the answer screen works without them. */
+export const FEATURES = { method: false, map: false, demo: false };
 
 /* ------------------------------------------------------------ worker */
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -16,395 +23,682 @@ worker.onmessage = e => {
   pending.delete(m.id);
   if (m.type === 'error') p.reject(Object.assign(new Error(m.message), { detail: m.stack })); else p.resolve(m);
 };
-const call = (type, payload = {}, onProgress, transfer = []) => new Promise((resolve, reject) => {
+export const call = (type, payload = {}, onProgress, transfer = []) => new Promise((resolve, reject) => {
   const id = ++seq; pending.set(id, { resolve, reject, onProgress }); worker.postMessage({ id, type, ...payload }, transfer);
 });
 
 /* ------------------------------------------------------------ settings */
-const S = Object.assign({ P: 1010, T: 25, dut1: null, dov: true, theme: null }, JSON.parse(localStorage.getItem('starnav.settings') || '{}'));
+const S = Object.assign({ P: 1010, T: 25, dut1: null, dov: true, red: false }, JSON.parse(localStorage.getItem('starnav.settings') || '{}'));
 const saveS = () => localStorage.setItem('starnav.settings', JSON.stringify(S));
 const weather = () => ({ P: S.P, T: S.T });
+const applyRed = () => document.documentElement.classList.toggle('red', !!S.red);
 
-/* ------------------------------------------------------------ state line + logo */
-function setState(kind, key, vars) {
-  const el = $('state'); el.className = 'state ' + (kind || '');
-  el.querySelector('span').textContent = t(key, vars); el.querySelector('span').dataset.t = key;
+/* ------------------------------------------------------------ state */
+const app = {
+  screen: 'sky', ready: false, busy: false,
+  frame: null,          // the picture on screen: a canvas at solve resolution
+  matches: null,        // matched stars (image px) for the lights
+  answer: null,         // what the answer sheet shows
+  trace: null,          // the solver's record, for the method view
+  photo: null,          // an opened photo: {w, h, time, up, ...}
+  dirs: [false, false, false, false],   // N E S W covered by camera shots
+  shots: 0, places: null, starList: [], info: null,
+};
+const setScreen = s => { app.screen = s; document.body.dataset.screen = s; };
+/* A test hook: a headless browser with a SIMULATED camera feed sets this, so
+   every result from it is labelled simulated (star-nav-lab/shots/fakecam.cjs). */
+const SIMFEED = !!window.__starnavSimFeed;
+const phoneTzH = () => -new Date().getTimezoneOffset() / 60;
+
+/* ------------------------------------------------------------ status chip */
+function status(key, vars, sub = '', accent = false) {
+  $('stText').textContent = t(key, vars); $('stText').dataset.t = key;
+  if (SIMFEED && key === 'stReady') { key = 'stSimFeed'; accent = true; $('stText').textContent = t(key); }
+  $('stSub').textContent = sub; $('read').classList.toggle('sim', accent);
+  document.body.dataset.state = key;
 }
-function setMark(n) {
-  document.querySelectorAll('#mark .pt').forEach((p, i) => p.classList.toggle('on', i < n));
-  if (n >= 4 && !calm()) { const m = $('mark'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); }
+
+/* ------------------------------------------------------------ the world: cover mapping */
+const dpr = () => Math.min(devicePixelRatio || 1, 3);
+function cover(w, h) {
+  const W = innerWidth, H = innerHeight, s = Math.max(W / w, H / h);
+  return { s, ox: (W - w * s) / 2, oy: (H - h * s) / 2, W, H };
+}
+function sizeCanvas(cv) {
+  const d = dpr(), W = innerWidth, H = innerHeight;
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return g;
+}
+function drawFrame() {
+  const cv = $('photo'), g = sizeCanvas(cv);
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  if (!app.frame) { cv.classList.remove('on'); return; }
+  const c = cover(app.frame.width, app.frame.height);
+  g.drawImage(app.frame, c.ox, c.oy, app.frame.width * c.s, app.frame.height * c.s);
+  cv.classList.add('on');
+}
+function setFrame(canvas) { app.frame = canvas; if (canvas) $('empty').hidden = true; drawFrame(); }
+
+/* the stacked camera frames as a picture: stretched so stars show */
+function lumToCanvas(lum, w, h) {
+  const sample = []; for (let i = 0; i < lum.length; i += 97) sample.push(lum[i]);
+  sample.sort((a, b) => a - b);
+  const lo = sample[Math.floor(sample.length * 0.85)], hi = Math.max(lo + 4, sample[Math.floor(sample.length * 0.999)]);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), im = g.createImageData(w, h), d = im.data;
+  for (let i = 0, j = 0; i < lum.length; i++, j += 4) {
+    const v = Math.max(0, Math.min(1, (lum[i] - lo) / (hi - lo)));
+    const c = Math.round(255 * Math.sqrt(v)); d[j] = c; d[j + 1] = c; d[j + 2] = c; d[j + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return cv;
 }
 
-/* ------------------------------------------------------------ segmented switches */
-function seg(el, attr, onPick) {
-  const thumb = el.querySelector('.thumb'), btns = [...el.querySelectorAll('button')];
-  const place = () => {
-    const b = btns.find(x => x.getAttribute('aria-selected') === 'true') || btns[0];
-    thumb.style.width = b.offsetWidth + 'px'; thumb.style.transform = `translateX(${b.offsetLeft - 3}px)`;
-  };
-  btns.forEach(b => b.addEventListener('click', () => {
-    btns.forEach(x => x.setAttribute('aria-selected', String(x === b))); place(); onPick(b.dataset[attr]);
-  }));
-  new ResizeObserver(place).observe(el); document.addEventListener('langchange', () => requestAnimationFrame(place));
-  return { place, pick: v => btns.find(b => b.dataset[attr] === v)?.click() };
+/* ------------------------------------------------------------ the lights: matched stars ring in, under 1 s */
+let lightsAnim = 0, lightsT0 = 0;
+function drawLights(now) {
+  const cv = $('lights'), g = sizeCanvas(cv);
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  if (!app.matches || !app.frame) return false;
+  const c = cover(app.frame.width, app.frame.height);
+  const el = calm() ? 1e9 : now - lightsT0;
+  const ms = app.matches, n = ms.length;
+  const order = ms.map((m, i) => i).sort((a, b) => ms[a].mag - ms[b].mag);
+  const named = order.filter(i => ms[i].confirmed && ms[i].proper).slice(0, 10);
+  const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#ffb020';
+  let busy = false;
+  order.forEach((i, rank) => {
+    const m = ms[i], x = c.ox + m.x * c.s, y = c.oy + m.y * c.s;
+    const k = Math.max(0, Math.min(1, (el - 450 * rank / Math.max(1, n)) / 300));
+    if (k < 1) busy = true; if (k <= 0) return;
+    const e = 1 - (1 - k) ** 3, r = 7 + 16 * (1 - e);
+    g.globalAlpha = e * (m.confirmed ? 1 : 0.45);
+    g.strokeStyle = named.includes(i) ? acc : '#eceef0'; g.lineWidth = named.includes(i) ? 1.8 : 1.2;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  });
+  const kl = Math.max(0, Math.min(1, (el - 550) / 250)); if (kl < 1) busy = true;
+  g.globalAlpha = kl; g.font = '500 14px Anuphan, system-ui, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const i of named) {
+    const m = ms[i], x = c.ox + m.x * c.s + 12, y = c.oy + m.y * c.s;
+    g.strokeStyle = '#08090b'; g.lineWidth = 4; g.strokeText(m.name, x, y); g.fillStyle = '#eceef0'; g.fillText(m.name, x, y);
+  }
+  g.globalAlpha = 1;
+  return busy;
 }
-
-/* ------------------------------------------------------------ pages */
-let page = 'find';
-document.querySelectorAll('.tabstrip button').forEach(b => b.addEventListener('click', () => {
-  page = b.dataset.page;
-  document.querySelectorAll('.tabstrip button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
-  document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + page; });
-  if (page === 'hand') showHand();
-  location.hash = page === 'find' ? '' : page;
-}));
-
-/* ------------------------------------------------------------ find me: modes */
-let mode = 'cam';
-const modeSeg = seg($('modeSeg'), 'mode', m => {
-  mode = m;
-  $('camCtl').hidden = m !== 'cam'; $('photoCtl').hidden = m !== 'photo'; $('anglesCtl').hidden = m !== 'angles';
-  $('stage').hidden = m === 'angles';
-  if (m !== 'cam' && sky.stream) { sky.stop(); $('video').hidden = true; $('startBtn').hidden = false; $('shootBtn').hidden = true; }
-  stageMsg(m === 'cam' ? t('camHint') : m === 'photo' ? t('photoEmpty') : '');
-  if (m === 'angles' && !$('aRows').children.length) { addAngleRow(11767); addAngleRow(); }
-});
-function stageMsg(s) { $('stageMsg').textContent = s; $('stageMsg').hidden = !s; }
-
-/* ------------------------------------------------------------ the answer */
-let last = null;   // the last position result (for the hand page and destination)
-let handInput = null, handIsExample = true;
-function showAnswer(a, extra = {}) {
-  last = a;
-  const ll = $('latlon');
-  ll.textContent = `${Math.abs(a.lat).toFixed(4)}° ${a.lat >= 0 ? 'N' : 'S'}, ${Math.abs(a.lon).toFixed(4)}° ${a.lon >= 0 ? 'E' : 'W'}`;
-  ll.classList.remove('fresh'); void ll.offsetWidth; ll.classList.add('fresh');
-  const sub = [];
-  if (a.sigmaKm != null) sub.push(`<span class="acc">${t('plusMinus', { d: dist(a.sigmaKm) })}</span>`);
-  if (extra.line) sub.push(esc(extra.line));
-  $('ansSub').innerHTML = sub.join(' · ');
-  const note = $('ansNote'); note.hidden = !extra.note; note.className = 'note ' + (extra.noteKind || 'warn'); note.innerHTML = extra.note || '';
-  setState('ok', 'stDone'); setMark(4);
-  updateDest();
+function lightUp(matches) {
+  app.matches = matches; lightsT0 = performance.now(); cancelAnimationFrame(lightsAnim);
+  const step = now => { if (drawLights(now)) lightsAnim = requestAnimationFrame(step); };
+  lightsAnim = requestAnimationFrame(step);
 }
-function dist(km) { return km < 1 ? `${Math.round(km * 1000)} ${getLang() === 'th' ? 'ม.' : 'm'}` : km < 10 ? `${km.toFixed(1)} ${t('km')}` : `${Math.round(km)} ${t('km')}`; }
-
-/* ------------------------------------------------------------ overlay of named stars */
-function drawOverlay(res, w, h) {
-  const svg = $('overlay'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  if (!res || !res.matches) { svg.innerHTML = ''; return; }
-  const r = Math.max(w, h) / 90, fs = Math.max(w, h) / 55;
-  const named = res.matches.filter(m => m.confirmed).sort((a, b) => a.mag - b.mag);
-  svg.innerHTML = res.matches.map((m, k) => {
-    const label = m.confirmed && (m.proper || m.mag < 3) && named.indexOf(m) < 14;
-    return `<g class="appear" style="animation-delay:${Math.min(k, 30) * 25}ms"><circle cx="${m.x}" cy="${m.y}" r="${r}" class="${m.confirmed ? '' : 'dim'}" style="stroke-width:${r / 6}"/>` +
-      (label ? `<text x="${m.x + r * 1.4}" y="${m.y + fs * 0.35}" style="font-size:${fs}px;stroke-width:${fs / 4}px">${esc(m.name)}</text>` : '') + '</g>';
-  }).join('');
-  if (named[0]) applyStarAccent(named[0].bv);
-}
+addEventListener('resize', () => { drawFrame(); drawLights(performance.now() + 1e6); renderTape(); });
 
 /* ------------------------------------------------------------ camera */
 const sky = new Sky($('video'));
-const SHOTS_FOR_TURN = 4;
-let shotCount = 0;
-function drawDots() {
-  const n = Math.max(SHOTS_FOR_TURN, shotCount);
-  $('shotDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < shotCount ? 'on' : ''}"></i>`).join('');
-}
-$('startBtn').addEventListener('click', async () => {
+async function startCamera() {
   try {
-    const r = await sky.start();
-    $('video').hidden = false; $('shot').hidden = true; stageMsg('');
-    $('startBtn').hidden = true; $('shootBtn').hidden = false;
-    if (!r.motionOk) dialog({ title: t('motionDenied'), text: t('motionDeniedText'), buttons: [[t('close')]] });
+    await sky.startVideo();
+    $('empty').hidden = true; $('video').hidden = false; document.body.dataset.cam = 'on'; $('shutter').disabled = false;
+    sky.listen();
+    return true;
   } catch (e) {
-    dialog({ title: t('camDenied'), text: t('camDeniedText'), buttons: [[t('close')]] });
-  }
-});
-$('shootBtn').addEventListener('click', async () => {
-  const btn = $('shootBtn'); btn.disabled = true;
-  const ring = $('ring'), rv = $('ringV'); ring.hidden = false;
-  const secs = 3;
-  setState('busy', 'stHolding');
-  try {
-    const shot = await sky.shoot(secs, left => { rv.style.strokeDashoffset = String(327 * left / secs); $('ringN').textContent = Math.ceil(left); });
-    ring.hidden = true; setState('busy', 'stSolving');
-    const res = await call('photo', { lum: shot.lum.buffer, w: shot.w, h: shot.h, utcMs: shot.utcMs, upDev: shot.upDev, weather: weather(), dut1: S.dut1, budgetMs: 750 }, null, [shot.lum.buffer]);
-    showSolved(res, shot.w, shot.h, true);
-  } catch (e) { fail(e); }
-  finally { btn.disabled = false; ring.hidden = true; }
-});
-$('resetBtn').addEventListener('click', async () => {
-  if (shotCount && !(await ask(t('resetQ'), t('resetText', { n: shotCount }), t('reset')))) return;
-  await call('reset'); shotCount = 0; drawDots(); $('resetBtn').hidden = true; $('latlon').textContent = '— , —'; $('ansSub').textContent = ''; $('ansNote').hidden = true; setMark(0);
-});
-
-function showSolved(res, w, h, live) {
-  drawOverlay(res, w, h);
-  if (!res.ok) {
-    setState('bad', 'stNoStars'); setMark(0);
-    if (live) { const n = $('ansNote'); n.hidden = false; n.className = 'note bad'; n.innerHTML = `<b>${t('noStars')}</b><span class="why">${t('noStarsText')}</span>`; }
+    $('video').hidden = true; $('shutter').disabled = true; document.body.dataset.cam = 'off';
+    if (!app.frame) $('empty').hidden = false;
+    if (app.ready) status('stNoCam');
     return false;
   }
-  setMark(Math.min(4, Math.ceil(res.matches.filter(m => m.confirmed).length / 4)));
-  if (!res.session) return true;
-  if (live) { shotCount = res.session.shots; drawDots(); $('resetBtn').hidden = false; }
-  const s = res.session;
-  let note = '', kind = 'warn';
-  if (!s.turned) note = `${t('oneShotWarn')}${live ? `<span class="why">${t('turnNext')} · ${t('turnLeft', { n: Math.max(1, SHOTS_FOR_TURN - shotCount) })}</span>` : ''}`;
-  else if (live && shotCount < SHOTS_FOR_TURN) note = `${t('turnNext')} · ${t('turnLeft', { n: SHOTS_FOR_TURN - shotCount })}`;
-  if (s.dov) note += `<span class="why">${t('gravFix', { d: dist(Math.hypot(s.dov.xi, s.dov.eta) * 0.03087) })}</span>`;
-  else note += `<span class="why">${t('noGravFix')}</span>`;
-  if (res.dut1Known === false) note += `<span class="why">${t('dut1Unknown')}</span>`;
-  showAnswer({ lat: s.lat, lon: s.lon, sigmaKm: s.sigmaKm }, { line: t('fromShots', { n: s.shots, m: res.shot.used }), note, noteKind: kind });
-  if (res.hand) { handInput = res.hand; handIsExample = false; }
-  return true;
+}
+let motionAsked = false, motionOk = false;
+async function shoot() {
+  if (app.busy) return;
+  if (!motionAsked) {
+    motionAsked = true; motionOk = await sky.askMotion();   // without it the answer says why there is no position
+  }
+  if (!sky.stream && !(await startCamera())) return;
+  app.busy = true;
+  const btn = $('shutter'), ring = btn.querySelector('.prog circle'), secs = 3;
+  btn.classList.add('busy'); btn.disabled = true;
+  try {
+    status('stHold');
+    const shot = await sky.shoot(secs, left => {
+      $('shutN').textContent = Math.ceil(left) || '';
+      ring.style.strokeDashoffset = String(260 * left / secs);
+    });
+    $('shutN').textContent = ''; ring.style.strokeDashoffset = '260';
+    // the photo becomes the sky
+    setFrame(lumToCanvas(shot.lum, shot.w, shot.h)); clearLights();
+    status('stSolving');
+    const res = await call('photo', { lum: shot.lum.buffer, w: shot.w, h: shot.h, utcMs: shot.utcMs, upDev: shot.upDev, upSource: shot.upSource,
+      weather: weather(), dut1: S.dut1, budgetMs: 750, trace: true, kind: 'camera' }, null, [shot.lum.buffer]);
+    solved(res, { source: 'camera', utcMs: shot.utcMs, tzH: phoneTzH(), simulated: SIMFEED, noUp: !shot.upDev });
+  } catch (e) { fail(e); }
+  finally { app.busy = false; btn.classList.remove('busy'); btn.disabled = false; $('shutN').textContent = ''; }
+}
+$('shutter').addEventListener('click', shoot);
+$('emptyRetry').addEventListener('click', async () => { if (await startCamera()) { $('shutter').disabled = false; status('stReady'); } });
+
+/* live readout: how high the camera points and where it faces */
+function renderTape(altDeg) {
+  const el = $('tape');
+  if (!el.children.length) {
+    let h = '';
+    for (let a = 0; a <= 90; a += 10) h += `<i style="top:${(1 - a / 90) * 100}%;width:${a % 30 ? 8 : 14}px"></i>${a % 30 ? '' : `<span style="top:${(1 - a / 90) * 100}%">${a}</span>`}`;
+    el.innerHTML = h + '<b class="now"></b><b class="nowl"></b>';
+  }
+  const on = altDeg != null && app.screen === 'sky';
+  el.querySelector('.now').hidden = !on; el.querySelector('.nowl').hidden = !on;
+  if (!on) return;
+  const a = Math.max(0, Math.min(90, altDeg)), top = `${(1 - a / 90) * 100}%`;
+  el.querySelector('.now').style.top = top; const l = el.querySelector('.nowl'); l.style.top = top; l.textContent = Math.round(altDeg) + '°';
+}
+setInterval(() => {
+  if (!app.ready || app.busy || app.screen !== 'sky' || !sky.stream) return;
+  const o = sky.orient;
+  if (!o) { renderTape(null); return; }
+  const alt = axisAltitude(upFromOrientation(o.beta, o.gamma)) * 180 / Math.PI;
+  renderTape(alt);
+  const parts = [t('tilt', { a: Math.round(alt) })];
+  if (o.heading != null) parts.push(t('facing', { d: dirName(o.heading) }));
+  status('stReady', null, parts.join(' · '));
+}, 200);
+
+/* the four directions: shots taken round the sky */
+function renderPips(pop = -1) {
+  $('pips').innerHTML = ['pipN', 'pipE', 'pipS', 'pipW'].map((k, i) => `<em class="${app.dirs[i] ? 'on' : ''} ${i === pop ? 'pop' : ''}">${t(k)}</em>`).join('');
+  const left = app.dirs.filter(x => !x).length;
+  if (!app.shots) { $('guideText').textContent = t('aimHint'); $('guideSub').textContent = t('aimSub'); }
+  else if (left) { $('guideText').textContent = t('aimNext'); $('guideSub').textContent = t('aimLeft', { n: left }); }
+  else { $('guideText').textContent = t('aimDone'); $('guideSub').textContent = ''; }
+}
+const quadrant = az => Math.round((((az % 360) + 360) % 360) / 90) % 4;
+
+/* ------------------------------------------------------------ answer sheet */
+const sheet = pullSheet($('sheet'), () => [$('sheet').querySelector('.grab-area').offsetHeight + 8 + safeBottom(), innerHeight * 0.92]);
+const tools = pullSheet($('toolsSheet'), () => [Math.min(innerHeight * 0.8, $('toolsSheet').scrollHeight)], i => { if (i < 0 && app.screen === 'tools') setScreen(app.prev || 'sky'); });
+const sbProbe = Object.assign(document.createElement('div'), { style: 'position:fixed;bottom:0;height:env(safe-area-inset-bottom,0px);width:1px;visibility:hidden;pointer-events:none' });
+document.body.append(sbProbe);
+function safeBottom() { return sbProbe.offsetHeight; }
+function clearLights() { app.matches = null; drawLights(0); }
+
+/* the best-known town (most people) within km of a point */
+function biggestNear(P, lat, lon, km) {
+  let best = -1; const span = Math.ceil(km / 11), cx = Math.floor(lon * 10), cy = Math.floor(lat * 10);
+  for (let dx = -span; dx <= span; dx++) for (let dy = -span; dy <= span; dy++) {
+    for (const i of P.cell.get((cx + dx) * 4000 + (cy + dy)) || []) {
+      if (P.type[i] > 1 || gc(lat, lon, P.lat[i], P.lon[i]).km > km) continue;
+      if (best < 0 || P.type[i] < P.type[best] || (P.type[i] === P.type[best] && P.pop[i] > P.pop[best])) best = i;
+    }
+  }
+  return best;
 }
 
-/* ------------------------------------------------------------ photo */
-let photo = null;
-$('fileIn').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const buf = await f.arrayBuffer();
-  let ex = null; try { ex = readExif(buf); } catch (err) { ex = null; }
-  const bmp = await createImageBitmap(new Blob([buf]), { imageOrientation: 'from-image' });
-  const sc = Math.min(1, 2016 / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
-  const cv = $('shot'); cv.width = w; cv.height = h; cv.hidden = false; $('video').hidden = true; stageMsg('');
-  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, w, h);
-  drawOverlay(null, w, h);
-  photo = { w, h, ex, name: f.name };
-  $('photoForm').hidden = false;
-  // time: from EXIF if there, else ask
-  const tz = ex?.offsetTimeOriginal ? parseTz(ex.offsetTimeOriginal) : 7;
-  $('photoTz').value = tz;
-  if (ex?.localMs) $('photoTime').value = new Date(ex.localMs).toISOString().slice(0, 19);
-  const notes = [];
-  if (!ex?.localMs) notes.push(t('noTime'));
-  const up = ex?.appleAccel ? orientUp(upFromAppleAccel(ex.appleAccel), ex.orientation) : null;
-  photo.up = up;
-  $('photoNote').innerHTML = notes.join('<br>'); $('photoNote').hidden = !notes.length;
-  if (ex?.localMs) $('solvePhotoBtn').click();
-});
-function parseTz(s) { const m = /^([+-])(\d\d):(\d\d)/.exec(s); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] + m[3] / 60) : 7; }
-function localInputToUtc(val, tzH) { if (!val) return null; const [d, tm] = val.split('T'); const [Y, M, D] = d.split('-').map(Number); const [hh, mm, ss = 0] = tm.split(':').map(Number); return Date.UTC(Y, M - 1, D, hh, mm, ss) - tzH * 3600000; }
-$('solvePhotoBtn').addEventListener('click', async () => {
-  if (!photo) return;
-  const utcMs = localInputToUtc($('photoTime').value, +$('photoTz').value);
-  if (utcMs == null) { $('photoTime').focus(); toast(t('noTime')); return; }
-  let up = photo.up;
-  const b = $('tiltB').value, gm = $('tiltG').value;
-  if (b !== '' && gm !== '') up = upFromOrientation(+b, +gm);
-  const g = $('shot').getContext('2d'); const d = g.getImageData(0, 0, photo.w, photo.h);
-  setState('busy', 'stSolving');
-  try {
-    await call('reset');
-    const res = await call('photo', { rgba: d.data.buffer, w: photo.w, h: photo.h, utcMs, upDev: up, weather: weather(), dut1: S.dut1, budgetMs: 4000 }, null, [d.data.buffer]);
-    const ok = showSolved(res, photo.w, photo.h, false);
-    $('photoNote').hidden = true;
-    $('stage').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
-    if (ok && !up) {
-      setState('ok', 'stReady');
-      const named = res.matches.filter(m => m.confirmed).length;
-      $('latlon').textContent = '—';
-      $('ansSub').innerHTML = `${esc(t('solvedStars', { m: named, fov: res.fovDeg.toFixed(0) }))} · ${esc(t('centreAt', { ra: res.centre.ra.toFixed(2), dec: res.centre.dec.toFixed(2) }))}`;
-      const n = $('ansNote'); n.hidden = false; n.className = 'note warn'; n.innerHTML = `${t('noTilt')}<span class="why">${t('noTiltWhy')}</span>`;
-    }
-  } catch (e) { fail(e); }
-});
+/* a place, in words, honest about the error */
+function describe(lat, lon, sig) {
+  const P = app.places;
+  if (!P) return { kind: 'none' };
+  if (!nearestPlace(P, lat, lon, 4, 40)) return { kind: 'outside' };
+  const name = i => (getLang() === 'th' ? P.th(i) : P.en(i));
+  const kindOf = i => t('placeKind')[P.type[i]];
+  if (sig > 30) { const c = biggestNear(P, lat, lon, 30); return { kind: 'wide', centre: c >= 0 ? { name: name(c) } : null }; }
+  const pick = sig <= 2 ? nearestPlace(P, lat, lon, 3, 12) : nearestPlace(P, lat, lon, 1, 60);
+  if (!pick) return { kind: 'wide' };
+  const back = gc(P.lat[pick.i], P.lon[pick.i], lat, lon);   // from the place to you
+  const out = { kind: sig <= 2 ? 'near' : 'around', name: name(pick.i), placeKind: kindOf(pick.i), km: pick.km, brgFromPlace: back.brg, i: pick.i };
+  if (P.type[pick.i] > 1) { const tw = nearestPlace(P, lat, lon, 1, 80); if (tw) out.town = { name: name(tw.i), km: tw.km, brg: tw.brg }; }
+  return out;
+}
 
-/* ------------------------------------------------------------ star angles */
-let starList = [];
-let orientNow = null;
-addEventListener('deviceorientation', e => { if (e.beta != null) orientNow = { beta: e.beta, gamma: e.gamma }; });
-function addAngleRow(hip) {
-  const row = document.createElement('div'); row.className = 'arow';
-  const opts = starList.filter(s => s[4]).sort((a, b) => a[2].localeCompare(b[2])).map(s => `<option value="${s[1]}" ${s[1] === hip ? 'selected' : ''}>${esc(s[2])} (${s[3].toFixed(1)})</option>`).join('');
-  row.innerHTML = `<select class="box" aria-label="${t('star')}">${opts}</select><input type="number" step="0.01" inputmode="decimal" placeholder="${t('altitude')}" aria-label="${t('altitude')}">
-    <button class="icon" title="${t('measureTip')}" aria-label="${t('measure')}">${icon('aim')}</button><button class="icon" aria-label="trash">${icon('trash')}</button>`;
-  const [sel, inp, meas, del] = row.children;
-  meas.onclick = async () => {
-    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { try { await DeviceOrientationEvent.requestPermission(); } catch (e) {} }
-    setTimeout(() => { const a = topEdgeAltitude(orientNow); if (a != null) inp.value = a.toFixed(2); else toast(t('motionDenied')); }, 150);
+const fmtLocal = (utcMs, tzH) => { const d = new Date(utcMs + tzH * 3600e3); return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)}`; };
+const tzLabel = tzH => `UTC${tzH >= 0 ? '+' : '−'}${Math.abs(tzH)}`;
+const toInput = (utcMs, tzH) => new Date(utcMs + tzH * 3600e3).toISOString().slice(0, 16);
+const fromInput = (v, tzH) => { if (!v) return null; const [d, tm] = v.split('T'); const [Y, M, D] = d.split('-').map(Number); const [hh, mm] = tm.split(':').map(Number); return Date.UTC(Y, M - 1, D, hh, mm) - tzH * 3600e3; };
+
+function timeBox(msg, utcMs, tzH) {
+  return `<div class="timefix" id="timefix"><p>${esc(msg)}</p><div class="r">
+    <input class="field" type="datetime-local" id="tfTime" value="${toInput(utcMs, tzH)}" aria-label="${esc(t('takenAt'))}" style="flex:1">
+    <input class="field" type="number" id="tfTz" step="0.25" value="${tzH}" aria-label="${esc(t('tz'))}" style="width:76px">
+    <button class="btn small primary" id="tfGo">${esc(t('useTime'))}</button></div></div>`;
+}
+
+function renderAnswer(a) {
+  app.answer = a;
+  const head = $('ansHead'), body = $('ansBody');
+  const sim = a.simulated ? `<span class="tag">${esc(t('simulatedLong'))}</span>` : '';
+  let h = '', b = '';
+  const buttons = (primary) => {
+    const btns = [];
+    if (primary === 'map' && FEATURES.map) btns.push(`<button class="btn primary" id="aMap">${icon('map')}${esc(t('showMap'))}</button>`);
+    if (primary === 'again') btns.push(`<button class="btn primary" id="aAgain">${icon('redo')}${esc(t('shootAgain'))}</button>`);
+    if (FEATURES.method && app.trace && a.kind !== 'nostars') btns.push(`<button class="btn ${btns.length ? 'quiet' : 'primary'}" id="aMethod">${icon('steps')}${esc(t('showMethod'))}</button>`);
+    if (!btns.length) btns.push(`<button class="btn quiet" id="aBack2">${icon('back')}${esc(t('backToSky'))}</button>`);
+    return `<div class="row2">${btns.join('')}</div>`;
   };
-  del.onclick = () => row.remove();
-  $('aRows').append(row);
+  if (a.kind === 'nostars' || a.kind === 'toofew') {
+    h = `${sim}<div class="warnbox"><b>${esc(a.kind === 'nostars' ? t('noStars') : t('tooFew', { n: a.detected }))}</b><span>${esc(a.kind === 'nostars' ? t('noStarsText') : t('tooFewText'))}</span></div>${buttons('again')}`;
+  } else if (a.kind === 'notime') {
+    h = `${sim}<div class="k">${esc(t('namedStars', { n: a.named.length }))}</div><div class="place small">${esc(t('noTimeTitle'))}</div>
+      ${timeBox(t('timeMissing'), a.guessUtc, a.tzH)}`;
+  } else if (a.kind === 'notilt') {
+    h = `${sim}<div class="k">${esc(t('namedStars', { n: a.named.length }))}</div><div class="place small" id="ansPlace">${esc(t('noTiltTitle'))}</div>
+      <div class="rel">${esc(t(a.noUp ? 'motionText' : 'noTiltText'))}</div>
+      <div class="timefix"><p>${esc(t('tiltManual'))}</p><div class="r">
+        <input class="field" id="tiltB" type="number" step="0.01" inputmode="decimal" placeholder="β" aria-label="β" style="flex:1">
+        <input class="field" id="tiltG" type="number" step="0.01" inputmode="decimal" placeholder="γ" aria-label="γ" style="flex:1">
+        <button class="btn small primary" id="tiltGo">${esc(t('findMe'))}</button></div></div>${buttons('none')}`;
+  } else if (a.kind === 'polaris') {
+    const p = a.polaris;
+    h = `${sim}<div class="k">${esc(t('yourLat'))}</div><div class="place mono">${p.lat != null ? p.lat.toFixed(3) + '°' : `${p.min.toFixed(2)}° – ${p.max.toFixed(2)}°`}</div>
+      <div class="rel">${esc(p.lat != null ? t('polarisLonNeed') : t('polarisOnly', { a: p.min.toFixed(2), b: p.max.toFixed(2) }))}</div>${buttons('none')}`;
+  } else {
+    // a position
+    const d = describe(a.lat, a.lon, a.sigmaKm);
+    const [la, lo] = latlon(a.lat, a.lon);
+    let k, place, rel = '';
+    if (d.kind === 'near' || d.kind === 'around') {
+      k = t(d.kind === 'near' ? 'nearYou' : 'around'); place = d.name;
+      rel = d.km < 0.3 ? t('placeHere', { k: d.placeKind }) : t('placeAway', { k: d.placeKind, d: dist(d.km), dir: dirName(d.brgFromPlace) });
+      if (d.town) rel += `<br>${esc(t('nearestTown', { n: d.town.name, d: dist(d.town.km) }))}`;
+    } else if (d.kind === 'outside') { k = ''; place = t('outside'); rel = esc(t('outsideSub')); }
+    else if (d.kind === 'wide') { k = ''; place = t('tooWide'); rel = esc(t('tooWideSub')) + (d.centre ? `<br>${esc(t('centreNear', { n: d.centre.name }))}` : ''); }
+    else { k = ''; place = t('yourPos'); }
+    const one = !a.turned && a.kind === 'shot';
+    h = `${sim}${k ? `<div class="k">${esc(k)}</div>` : ''}<div class="place ${d.kind === 'wide' || d.kind === 'outside' || d.kind === 'none' ? 'small' : ''}" id="ansPlace">${esc(place)}</div>
+      ${rel ? `<div class="rel">${d.kind === 'near' || d.kind === 'around' ? rel.replace(/^[^<]*/, s => esc(s)) : rel}</div>` : ''}
+      <div class="coord mono"><span>${la}</span><span>${lo}</span></div>
+      <div class="err">${icon('aim')}<span>${esc(t('errLine', { d: dist(a.sigmaKm) }))}</span></div>
+      ${a.timeWrong != null ? timeBox(t('timeWrong', { a: a.timeWrong.toFixed(0) }), a.utcMs, a.tzH) : ''}
+      ${one ? `<button class="advice" id="aMore"><div class="pips">${['pipN', 'pipE', 'pipS', 'pipW'].map((q, i) => `<em class="${app.dirs[i] ? 'on' : ''}">${t(q)}</em>`).join('')}</div><span>${esc(t('errOneShot', { d: dist(a.sigmaKm), n: app.dirs.filter(x => !x).length || 1 }))}</span></button>` : ''}
+      ${a.kind === 'photo' && !a.turned ? `<div class="advice"><span>${esc(t('errOnePhoto', { d: dist(a.sigmaKm) }))}</span></div>` : ''}
+      ${a.mirror ? `<div class="advice"><span>${esc(t('mirror', { p: a.mirror }))}</span></div>` : ''}
+      ${buttons('map')}`;
+  }
+  // details
+  const facts = [];
+  if (a.shots) facts.push([t('shotsUsed'), t('fromShots', { n: a.shots, m: a.used ?? a.named?.length ?? 0 })]);
+  if (a.named && a.named.length) facts.push([t('named'), `<div class="names">${a.named.slice(0, 16).map(n => `<i>${esc(n)}</i>`).join('')}</div>`, true]);
+  if (a.utcMs && a.kind !== 'notime') facts.push([t('takenAt'), `${fmtLocal(a.utcMs, a.tzH)} <span class="mono" style="color:var(--dim)">${tzLabel(a.tzH)}</span>`, true]);
+  if (a.dov !== undefined && a.lat != null) facts.push([t('gravity'), a.dov ? dist(Math.hypot(a.dov.xi, a.dov.eta) * 0.03087) : t('gravityOff')]);
+  b = `<div class="facts">${facts.map(([k, v, raw]) => `<div class="fact"><span>${esc(k)}</span><b>${raw ? v : esc(v)}</b></div>`).join('')}</div>
+    <div class="actions">${a.lat != null && !a.simulated ? `<button class="btn small quiet" id="aSave">${icon('bookmark')}${esc(t('save'))}</button>` : ''}
+    <button class="btn small quiet" id="aNew">${icon('redo')}${esc(t('newSession'))}</button></div>`;
+  head.innerHTML = h; body.innerHTML = b;
+  wireAnswer();
+  setScreen('answer');
+  sheet.show(0);
 }
-$('aAdd').addEventListener('click', () => addAngleRow());
-$('aNow').addEventListener('click', () => setNow($('aTime')));
-function setNow(inp) { const d = new Date(); inp.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); }
-$('aSolve').addEventListener('click', async () => {
-  const rows = [...$('aRows').children].map(r => ({ hip: +r.children[0].value, altDeg: parseFloat(r.children[1].value) })).filter(r => Number.isFinite(r.altDeg));
-  const v = $('aTime').value; if (!v) setNow($('aTime'));
-  const d = new Date($('aTime').value);   // local time of this phone
+function wireAnswer() {
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on('aAgain', backToSky); on('aBack2', backToSky); on('aMore', backToSky);
+  on('aMap', () => openMap());
+  on('aMethod', () => openMethod());
+  on('aNew', startOver);
+  on('aSave', saveCurrent);
+  on('tfGo', () => {
+    const tz = parseFloat($('tfTz').value), utc = fromInput($('tfTime').value, Number.isFinite(tz) ? tz : phoneTzH());
+    if (utc == null) { $('tfTime').focus(); return; }
+    if (app.photo) { app.photo.time = { utcMs: utc, tzH: Number.isFinite(tz) ? tz : phoneTzH(), source: 'typed' }; solvePhoto(); }
+  });
+  on('tiltGo', () => {
+    const b = parseFloat($('tiltB').value), g = parseFloat($('tiltG').value);
+    if (!Number.isFinite(b) || !Number.isFinite(g)) { $('tiltB').focus(); return; }
+    if (app.photo) { app.photo.up = upFromOrientation(b, g); app.photo.upSource = 'typed'; solvePhoto(); }
+  });
+}
+function backToSky() {
+  sheet.hide(); setScreen('sky');
+  if (sky.stream) { app.frame = null; drawFrame(); clearLights(); }
+  else if (!app.frame) $('empty').hidden = false;
+  renderPips();
+}
+$('ansBack').addEventListener('click', backToSky);
+async function startOver() {
+  if (app.shots && !(await ask(t('newQ'), t('newText', { n: app.shots }), t('newGo')))) return;
+  await call('reset');
+  app.shots = 0; app.dirs = [false, false, false, false]; app.photo = null; app.trace = null; app.answer = null;
+  app.frame = null; drawFrame(); clearLights();
+  if (!sky.stream) startCamera();
+  backToSky();
+}
+
+/* a solve came back: light the stars, then the answer, straight away */
+async function solved(res, src) {
+  app.trace = res.trace || null;
+  if (res.trace && src.simulated) res.trace.simulated = true;
+  const named = (res.matches || []).filter(m => m.confirmed).sort((x, y) => x.mag - y.mag).map(m => m.name);
+  const base = { utcMs: src.utcMs, tzH: src.tzH, simulated: !!src.simulated, named, detected: res.detected, noUp: !!src.noUp };
+  if (!res.ok) {
+    clearLights(); status(res.detected < 4 ? 'stNoStarsSt' : 'stNoMatch');
+    renderAnswer({ ...base, kind: res.detected < 4 ? 'nostars' : 'toofew' }); return;
+  }
+  lightUp(res.matches);
+  if (src.noTime) { status('stNamed', { n: named.length }); renderAnswer({ ...base, kind: 'notime', guessUtc: src.utcMs }); return; }
+  if (!res.session) { status('stNamed', { n: named.length }); renderAnswer({ ...base, kind: 'notilt' }); return; }
+  const s = res.session;
+  if (src.source === 'camera') {
+    app.shots = s.shots; const q = quadrant(res.shot.axisAz); const fresh = !app.dirs[q]; app.dirs[q] = true; renderPips(fresh ? q : -1);
+  }
+  status('stFound');
+  const a = { ...base, kind: src.source === 'camera' ? 'shot' : 'photo', lat: s.lat, lon: s.lon, sigmaKm: s.sigmaKm, shots: s.shots, turned: s.turned, used: res.shot.used, dov: s.dov ?? null, timeWrong: null };
+  renderAnswer(a);
+  // is the time plausible? the Sun must be down at the answer
   try {
-    const res = await call('altitudes', { rows, utcMs: d.getTime(), weather: weather(), dut1: S.dut1 });
-    if (res.polaris) {
-      const p = res.polaris;
-      $('latlon').textContent = p.lat != null ? `${p.lat.toFixed(3)}°` : `${p.min.toFixed(2)}° … ${p.max.toFixed(2)}°`;
-      $('ansSub').textContent = p.lat != null ? '' : t('polarisRange', { a: p.min.toFixed(2), b: p.max.toFixed(2) });
-      const n = $('ansNote'); n.hidden = false; n.className = 'note warn'; n.textContent = t('polarisNeedLon');
-      return;
-    }
-    if (!res.best) { toast(t('anglesHint')); return; }
-    const mirror = res.others[0];
-    const sig = Math.hypot(res.best.sigmaNkm || 0, res.best.sigmaEkm || 0) / Math.SQRT2;
-    showAnswer({ lat: res.best.lat, lon: res.best.lon, sigmaKm: sig },
-      { note: mirror ? t('mirror', { p: `${mirror.lat.toFixed(3)}°, ${mirror.lon.toFixed(3)}°` }) : '', noteKind: 'warn' });
-    if (res.hand) { handInput = res.hand; handIsExample = false; }
+    const sk = await call('sky', { utcMs: src.utcMs, lat: s.lat, lon: s.lon, magLimit: -30 });
+    if (sk.sunAltDeg > -6 && app.answer === a) { a.timeWrong = sk.sunAltDeg; renderAnswer(a); }
+  } catch (e) { /* the check is a courtesy */ }
+}
+
+/* ------------------------------------------------------------ photos */
+function parseTz(s) { const m = /^([+-])(\d\d):(\d\d)/.exec(s || ''); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] + m[3] / 60) : null; }
+async function openPhoto(file) {
+  try {
+    tools.hide(); closePanel();
+    const buf = await file.arrayBuffer();
+    let ex = null; try { ex = readExif(buf); } catch (e) { ex = null; }
+    const bmp = await createImageBitmap(new Blob([buf]), { imageOrientation: 'from-image' });
+    const sc = Math.min(1, 2016 / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, w, h);
+    sky.stop(); $('video').hidden = true; $('empty').hidden = true; document.body.dataset.cam = 'off';
+    setFrame(cv); clearLights();
+    const tzEx = parseTz(ex?.offsetTimeOriginal);
+    const time = ex?.localMs ? { utcMs: ex.localMs - (tzEx ?? phoneTzH()) * 3600e3, tzH: tzEx ?? phoneTzH(), source: 'exif' } : null;
+    const up = ex?.appleAccel ? orientUp(upFromAppleAccel(ex.appleAccel), ex.orientation) : null;
+    app.photo = { w, h, time, up, upSource: up ? 'exif' : null, name: file.name, lastModified: file.lastModified || Date.now() };
+    await solvePhoto();
   } catch (e) { fail(e); }
-});
+}
+async function solvePhoto() {
+  const P = app.photo; if (!P) return;
+  const noTime = !P.time;
+  const utcMs = P.time ? P.time.utcMs : P.lastModified, tzH = P.time ? P.time.tzH : phoneTzH();
+  const d = app.frame.getContext('2d').getImageData(0, 0, P.w, P.h);
+  status('stSolving'); sheet.hide(false);
+  try {
+    await call('reset'); app.shots = 0;
+    const res = await call('photo', { rgba: d.data.buffer, w: P.w, h: P.h, utcMs, upDev: noTime ? null : P.up, upSource: P.upSource,
+      weather: weather(), dut1: S.dut1, budgetMs: 4000, trace: true, kind: 'photo' }, null, [d.data.buffer]);
+    await solved(res, { source: 'photo', utcMs, tzH, noTime });
+  } catch (e) { fail(e); }
+}
+$('fileIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPhoto(f); });
+$('emptyPhoto').querySelector('input').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPhoto(f); });
 
-/* ------------------------------------------------------------ destination */
-const PLACES = [
-  ['กรุงเทพฯ', 'Bangkok', 13.7563, 100.5018], ['เชียงใหม่', 'Chiang Mai', 18.7883, 98.9853], ['เลย', 'Loei', 17.4860, 101.7223],
-  ['ขอนแก่น', 'Khon Kaen', 16.4419, 102.8360], ['อุดรธานี', 'Udon Thani', 17.4138, 102.7870], ['นครราชสีมา', 'Nakhon Ratchasima', 14.9799, 102.0978],
-  ['พิษณุโลก', 'Phitsanulok', 16.8211, 100.2659], ['อุบลราชธานี', 'Ubon Ratchathani', 15.2287, 104.8564], ['สุราษฎร์ธานี', 'Surat Thani', 9.1382, 99.3215],
-  ['ภูเก็ต', 'Phuket', 7.8804, 98.3923], ['หาดใหญ่', 'Hat Yai', 7.0086, 100.4747],
+/* ------------------------------------------------------------ save */
+async function saveCurrent() {
+  try {
+    const a = app.answer; if (!a) return;
+    let jpeg = null;
+    if (app.frame) {
+      const sc = Math.min(1, 900 / Math.max(app.frame.width, app.frame.height));
+      const c = document.createElement('canvas'); c.width = Math.round(app.frame.width * sc); c.height = Math.round(app.frame.height * sc);
+      c.getContext('2d').drawImage(app.frame, 0, 0, c.width, c.height);
+      jpeg = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
+    }
+    await store.saveResult({ answer: a, trace: app.trace, matches: app.matches, frameW: app.frame?.width, frameH: app.frame?.height, jpeg });
+    toast(t('saved'));
+  } catch (e) { fail(e); }
+}
+async function openSaved(id) {
+  const r = await store.getResult(id); if (!r) return;
+  closePanel(); sky.stop(); $('video').hidden = true; $('empty').hidden = true;
+  if (r.jpeg) {
+    const bmp = await createImageBitmap(r.jpeg);
+    const cv = document.createElement('canvas'); cv.width = r.frameW; cv.height = r.frameH;
+    cv.getContext('2d').drawImage(bmp, 0, 0, r.frameW, r.frameH);
+    setFrame(cv);
+  } else setFrame(null);
+  app.trace = r.trace; app.photo = null;
+  if (r.matches) lightUp(r.matches); else clearLights();
+  renderAnswer(r.answer);
+}
+
+/* ------------------------------------------------------------ method view and map: later commits plug in here */
+let methodMod = null, mapMod = null;
+async function openMethod() {
+  if (!app.trace) return;
+  methodMod = methodMod || await import('./method.js');
+  methodMod.openMethod(app.trace, { onClose: () => {} });
+}
+async function openMap() {
+  mapMod = mapMod || await import('./mapscreen.js');
+  mapMod.openMap(app.answer, { places: app.places, back: () => { setScreen('answer'); sheet.show(0); } });
+}
+
+/* ------------------------------------------------------------ tools */
+const TOOLS = [
+  ['image', 'tPhoto', 'tPhotoSub', () => $('fileIn').click()],
+  ['angle', 'tAngles', 'tAnglesSub', () => openPanel('angles')],
+  ['calc', 'tHand', 'tHandSub', () => openPanel('hand')],
+  ['chart', 'tSim', 'tSimSub', () => openPanel('sim')],
+  ['bookmark', 'tSaved', 'tSavedSub', () => openPanel('saved')],
+  ['film', 'tDemo', 'tDemoSub', () => runDemo(), 'demo'],
+  ['lang', 'tLang', 'tLangSub', () => { setLang(getLang() === 'th' ? 'en' : 'th'); }],
 ];
-function fillPlaces() {
-  const L = getLang() === 'th' ? 0 : 1, cur = $('destSel').value;
-  $('destSel').innerHTML = `<option value="">${t('destTip')}</option>` + PLACES.map((p, i) => `<option value="${i}">${p[L]}</option>`).join('');
-  $('destSel').value = cur;
+function renderTools() {
+  $('toolList').innerHTML = TOOLS.filter(x => !x[4] || FEATURES[x[4]]).map(([ic, k, sub], i) => `<button class="item" data-i="${TOOLS.findIndex(x => x[1] === k)}"><span class="ii">${icon(ic)}</span><span><b>${esc(t(k))}</b><small>${esc(t(sub))}</small></span>${icon('chev', 'chev')}</button>`).join('');
+  $('toolList').querySelectorAll('.item').forEach(b => b.onclick = () => { const f = TOOLS[+b.dataset.i][3]; if (TOOLS[+b.dataset.i][1] !== 'tPhoto') tools.hide(); f(); });
 }
-$('destSel').addEventListener('change', () => { const p = PLACES[+$('destSel').value]; if (p) { $('destLat').value = p[2]; $('destLon').value = p[3]; } updateDest(); });
-['destLat', 'destLon'].forEach(id => $(id).addEventListener('input', updateDest));
-function updateDest() {
-  const la = parseFloat($('destLat').value), lo = parseFloat($('destLon').value);
-  if (!last || !Number.isFinite(la) || !Number.isFinite(lo)) { $('destKm').textContent = '—'; $('destBrg').textContent = ''; return; }
-  const km = geodesicKm(last.lat * D2R, last.lon * D2R, la * D2R, lo * D2R);
-  const b = distanceBearing(last.lat * D2R, last.lon * D2R, la * D2R, lo * D2R).bearing * R2D;
-  const dirs = getLang() === 'th' ? ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  $('destKm').textContent = dist(km);
-  $('destBrg').textContent = `${t('heading')} ${b.toFixed(1)}° (${dirs[Math.round(b / 45) % 8]})`;
-  $('destArrow').style.transform = `rotate(${b}deg)`;
+$('toolsBtn').addEventListener('click', () => { renderTools(); app.prev = app.screen; setScreen('tools'); tools.show(0); });
+$('shade').addEventListener('click', () => { if (app.screen === 'tools') tools.hide(); });
+async function runDemo() { const m = await import('./demo.js'); m.runDemo({ call, solved, setFrame, status, app }); }
+
+/* ------------------------------------------------------------ panels */
+let panelKind = null;
+function openPanel(kind) {
+  panelKind = kind;
+  const titles = { angles: 'anglesTitle', hand: 'handTitle', sim: 'simTitle', saved: 'savedTitle', settings: 'settingsTitle' };
+  $('panelH').textContent = t(titles[kind]);
+  const body = $('panelBody'); body.innerHTML = '';
+  ({ angles: panelAngles, hand: panelHand, sim: panelSim, saved: panelSaved, settings: panelSettings })[kind](body);
+  $('panel').hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => $('panel').classList.add('open')));
+}
+function closePanel() {
+  if ($('panel').hidden) return;
+  $('panel').classList.remove('open'); panelKind = null;
+  setTimeout(() => { if (!panelKind) $('panel').hidden = true; }, calm() ? 0 : 460);
+}
+$('panelBack').addEventListener('click', closePanel);
+$('gearBtn').addEventListener('click', () => openPanel('settings'));
+$('redBtn').addEventListener('click', () => { S.red = !S.red; saveS(); applyRed(); $('redBtn').classList.toggle('on', S.red); });
+
+const segHtml = (items, cur) => `<div class="seg" role="tablist">${items.map(([v, k]) => `<button role="tab" data-v="${v}" aria-selected="${v === cur}">${esc(t(k))}</button>`).join('')}</div>`;
+function wireSeg(root, fn) { root.querySelectorAll('.seg button').forEach(b => b.onclick = () => { root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-selected', String(x === b))); fn(b.dataset.v); }); }
+
+/* star angles */
+function panelAngles(body) {
+  body.innerHTML = `<p class="intro">${esc(t('anglesIntro'))}</p><div id="aRows"></div>
+    <button class="btn small quiet" id="aAdd">${icon('plus')}${esc(t('addStar'))}</button>
+    <div class="set"><div>${esc(t('when'))}<small>${esc(t('whenSub'))}</small></div><div style="display:flex;gap:8px"><input class="field" type="datetime-local" id="aTime" style="width:auto"><button class="iconbtn" id="aNow" aria-label="${esc(t('now'))}" title="${esc(t('now'))}">${icon('clock')}</button></div></div>
+    <div class="actions"><button class="btn primary" id="aSolve" style="flex:1">${icon('aim')}${esc(t('findMe'))}</button></div>`;
+  const setNow = () => { $('aTime').value = toInput(Date.now(), phoneTzH()); };
+  setNow(); $('aNow').onclick = setNow;
+  const add = hip => {
+    const row = document.createElement('div'); row.className = 'arow';
+    const opts = app.starList.filter(s => s[4]).sort((a, b) => a[2].localeCompare(b[2])).map(s => `<option value="${s[1]}" ${s[1] === hip ? 'selected' : ''}>${esc(s[2])} (${s[3].toFixed(1)})</option>`).join('');
+    row.innerHTML = `<select class="field" aria-label="${esc(t('star'))}">${opts}</select><input class="field" type="number" step="0.01" inputmode="decimal" placeholder="${esc(t('altitude'))}" aria-label="${esc(t('altitude'))}">
+      <button class="iconbtn" title="${esc(t('measure'))}" aria-label="${esc(t('measure'))}">${icon('aim')}</button><button class="iconbtn" aria-label="${esc(t('del'))}" title="${esc(t('del'))}">${icon('trash')}</button>`;
+    const [, inp, meas, del] = row.children;
+    meas.onclick = async () => {
+      if (!motionAsked) { motionAsked = true; motionOk = await sky.askMotion(); } else sky.listen();
+      setTimeout(() => { const a = topEdgeAltitude(sky.orient); if (a != null) inp.value = a.toFixed(2); else toast(t('motionTitle')); }, 150);
+    };
+    del.onclick = () => row.remove();
+    $('aRows').append(row);
+  };
+  add(11767); add();
+  $('aAdd').onclick = () => add();
+  $('aSolve').onclick = async () => {
+    const rows = [...$('aRows').children].map(r => ({ hip: +r.children[0].value, altDeg: parseFloat(r.children[1].value) })).filter(r => Number.isFinite(r.altDeg));
+    const utcMs = fromInput($('aTime').value, phoneTzH());
+    if (!rows.length) { toast(t('anglesNeed')); return; }
+    try {
+      const res = await call('altitudes', { rows, utcMs, weather: weather(), dut1: S.dut1 });
+      const base = { utcMs, tzH: phoneTzH(), named: [], simulated: false };
+      if (res.polaris) { closePanel(); renderAnswer({ ...base, kind: 'polaris', polaris: res.polaris }); return; }
+      if (!res.best) { toast(t('anglesNeed')); return; }
+      const m = res.others[0];
+      app.trace = null; app.anglesTable = res.table;
+      closePanel();
+      renderAnswer({ ...base, kind: 'angles', lat: res.best.lat, lon: res.best.lon, sigmaKm: Math.max(0.05, Math.hypot(res.best.sigmaNkm || 0, res.best.sigmaEkm || 0) / Math.SQRT2),
+        turned: true, mirror: m ? `${m.lat.toFixed(3)}°, ${m.lon.toFixed(3)}°` : '', named: res.table.map(r => r.name), dov: undefined });
+      if (res.hand) { app.hand = res.hand; app.handExample = false; }
+    } catch (e) { fail(e); }
+  };
 }
 
-/* ------------------------------------------------------------ by hand */
+/* by hand */
 let handMethod = 'two';
-seg($('handSeg'), 'm', m => { handMethod = m; showHand(); });
-async function showHand() {
-  if (!handInput) { handInput = await call('example'); handIsExample = true; }
-  const src = $('handSrc');
-  src.textContent = handIsExample ? t('handExample') : t('handUseLast');
-  if (handMethod === 'polaris' && !handInput.polaris) { const ex = await call('example'); renderHand($('handBody'), ex, 'polaris'); src.textContent = t('handExample'); return; }
-  const dLat = parseFloat($('destLat').value), dLon = parseFloat($('destLon').value);
-  renderHand($('handBody'), handInput, handMethod, Number.isFinite(dLat) && Number.isFinite(dLon) ? { lat: dLat, lon: dLon } : null);
+async function panelHand(body) {
+  body.innerHTML = segHtml([['two', 'handTwo'], ['polaris', 'handPolaris'], ['dest', 'handDest']], handMethod) + `<p class="intro" id="handSrc"></p><div id="handBody"></div>`;
+  wireSeg(body, v => { handMethod = v; draw(); });
+  const draw = async () => {
+    if (!app.hand) { app.hand = await call('example'); app.handExample = true; }
+    let inp = app.hand, ex = app.handExample;
+    if (handMethod === 'polaris' && !inp.polaris) { inp = await call('example'); ex = true; }
+    $('handSrc').innerHTML = ex ? `<span class="tag">${esc(t('simulated'))}</span> ${esc(t('handExample'))}` : esc(t('handFromLast'));
+    renderHand($('handBody'), inp, handMethod, app.pin || null);
+  };
+  draw();
 }
 
-/* ------------------------------------------------------------ simulator */
-const SIM = {
+/* simulator */
+const SIMP = {
   stand: { faces: 8, secondsPerShot: 60, biasWander: 20, clockS: 0.1, sway: 0 },
   hand: { faces: 4, secondsPerShot: 3, biasWander: 20, clockS: 0.1, sway: 700 },
 };
 const SLIDERS = [['faces', 'simShots', 1, 16, 1], ['secondsPerShot', 'simSecs', 1, 300, 1], ['biasWander', 'simWander', 1, 100, 1], ['clockS', 'simClock', 0, 1, 0.01], ['sway', 'simSway', 0, 3000, 50]];
-let simKind = 'stand', simVals = { ...SIM.stand };
-function drawSliders() {
-  $('simSliders').innerHTML = SLIDERS.map(([k, lab, a, b, st]) => `<div class="sl"><label for="sl-${k}">${t(lab)}</label><output id="o-${k}">${simVals[k]}</output>
-    <input type="range" id="sl-${k}" min="${a}" max="${b}" step="${st}" value="${simVals[k]}"></div>`).join('');
-  SLIDERS.forEach(([k]) => $('sl-' + k).addEventListener('input', e => { simVals[k] = +e.target.value; $('o-' + k).textContent = e.target.value; }));
+let simKind = 'hand', simVals = { ...SIMP.hand }, simGrid = true;
+function panelSim(body) {
+  body.innerHTML = `<p class="intro"><span class="tag">${esc(t('simulated'))}</span> ${esc(t('simIntro'))}</p>` + segHtml([['stand', 'simStand'], ['hand', 'simHand']], simKind) +
+    `<div id="simSliders"></div><div class="set"><div>${esc(t('simGrid'))}</div><button class="switch" id="simGrid" role="switch" aria-checked="${simGrid}"><i></i></button></div>
+    <div class="actions"><button class="btn primary" id="simRun" style="flex:1">${icon('play')}${esc(t('simRun'))}</button></div><div id="simOut"></div>`;
+  const sliders = () => {
+    $('simSliders').innerHTML = SLIDERS.map(([k, lab, a, b, st]) => `<div class="sl"><label for="sl-${k}">${esc(t(lab))}<output id="o-${k}">${simVals[k]}</output></label><input type="range" id="sl-${k}" min="${a}" max="${b}" step="${st}" value="${simVals[k]}"></div>`).join('');
+    SLIDERS.forEach(([k]) => $('sl-' + k).addEventListener('input', e => { simVals[k] = +e.target.value; $('o-' + k).textContent = e.target.value; }));
+  };
+  sliders();
+  wireSeg(body, k => { simKind = k; simVals = { ...SIMP[k] }; sliders(); });
+  $('simGrid').onclick = () => { simGrid = !simGrid; $('simGrid').setAttribute('aria-checked', String(simGrid)); };
+  $('simRun').onclick = async () => {
+    const btn = $('simRun'); btn.disabled = true;
+    const N = simKind === 'stand' ? 24 : 40;
+    const params = { ...simVals, ...(simKind === 'hand' ? { rollJitter: 4, altJitter: 4, turn: 90, syncDeg: 0.01, centroidPx: 0.35, magLimit: 4, alt: 65 } : { turn: 180 }), dov: simGrid ? 'loei-grid' : 'loei' };
+    $('simOut').innerHTML = `<div class="bar100"><i id="simBar"></i></div><p class="intro" id="simProg">${esc(t('simRunning', { a: 0, b: N }))}</p>`;
+    try {
+      const res = await call('simulate', { params, n: N, seed: Date.now() % 1000 }, m => { $('simBar') && ($('simBar').style.width = (100 * m.done / m.of) + '%'); $('simProg') && ($('simProg').textContent = t('simRunning', { a: m.done, b: m.of })); });
+      drawHist(res.trials);
+    } catch (e) { fail(e); }
+    btn.disabled = false;
+  };
 }
-seg($('simSeg'), 's', k => { simKind = k; simVals = { ...SIM[k] }; drawSliders(); });
-$('simRun').addEventListener('click', async () => {
-  const btn = $('simRun'); btn.disabled = true;
-  const N = simKind === 'stand' ? 24 : 40;
-  const params = { ...simVals, ...(simKind === 'hand' ? { rollJitter: 4, altJitter: 4, turn: 90, syncDeg: 0.01, centroidPx: 0.35, magLimit: 4, alt: 65 } : { turn: 180 }), dov: $('simGrid').checked ? 'loei-grid' : 'loei' };
-  $('simOut').innerHTML = `<div class="bar100"><i id="simBar"></i></div><p class="empty" id="simProg">${t('simRunning', { a: 0, b: N })}</p>`;
-  try {
-    const res = await call('simulate', { params, n: N, seed: Date.now() % 1000 }, m => { $('simBar').style.width = (100 * m.done / m.of) + '%'; $('simProg').textContent = t('simRunning', { a: m.done, b: m.of }); drawHist(m.trials, true); });
-    drawHist(res.trials, false);
-  } catch (e) { fail(e); }
-  btn.disabled = false;
-});
-function drawHist(errs, running) {
-  if (!errs.length) return;
+function drawHist(errs) {
+  if (!errs.length) { $('simOut').innerHTML = `<p class="intro">${esc(t('simNone'))}</p>`; return; }
   const s = [...errs].sort((a, b) => a - b), med = s[s.length >> 1], p90 = s[Math.min(s.length - 1, Math.floor(0.9 * s.length))];
   const lo = Math.log10(Math.max(1, s[0] / 1.5)), hi = Math.log10(s[s.length - 1] * 1.5), nb = 16, bins = new Array(nb).fill(0);
   for (const e of s) bins[Math.min(nb - 1, Math.floor((Math.log10(e) - lo) / (hi - lo) * nb))]++;
-  const W = 320, H = 150, mx = Math.max(...bins), bw = W / nb;
-  const x = v => (Math.log10(v) - lo) / (hi - lo) * W;
+  const W = 320, H = 150, mx = Math.max(...bins), bw = W / nb, x = v => (Math.log10(v) - lo) / (hi - lo) * W;
   const ticks = [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000].filter(v => Math.log10(v) > lo && Math.log10(v) < hi);
-  const bar = running ? `<div class="bar100"><i id="simBar" style="width:${$('simBar')?.style.width}"></i></div><p class="empty" id="simProg">${$('simProg')?.textContent || ''}</p>` : '';
-  $('simOut').innerHTML = `${bar}<div class="simrow"><div><span>${t('simMedian')}</span><b class="simbig mono">${dist(med / 1000)}</b></div><div><span>${t('simP90')}</span><b class="simbig mono">${dist(p90 / 1000)}</b></div></div>
+  $('simOut').innerHTML = `<div class="simrow"><div><span>${esc(t('simMedian'))}</span><b class="simbig">${dist(med / 1000)}</b></div><div><span>${esc(t('simP90'))}</span><b class="simbig">${dist(p90 / 1000)}</b></div></div>
     <svg class="hist" viewBox="0 0 ${W} ${H + 18}">${bins.map((c, i) => `<rect x="${i * bw + 1}" width="${bw - 2}" y="${H - c / mx * (H - 8)}" height="${c / mx * (H - 8)}" rx="2"/>`).join('')}
     <line x1="${x(med)}" x2="${x(med)}" y1="0" y2="${H}"/>${ticks.map(v => `<text x="${x(v)}" y="${H + 14}" text-anchor="middle">${v >= 1000 ? v / 1000 + ' km' : v + ' m'}</text>`).join('')}</svg>
-    <p class="hint">${t('simTrials', { n: s.length })} · ${t('simBanner')}</p>`;
+    <p class="intro">${esc(t('simTrials', { n: s.length }))} · ${esc(t('simBanner'))}</p>`;
 }
 
-/* ------------------------------------------------------------ settings */
-$('gearBtn').addEventListener('click', () => {
-  const body = $('settingsTpl').content.cloneNode(true).firstElementChild;
-  applyStrings(body); fillIcons(body);
-  body.querySelector('#sP').value = S.P; body.querySelector('#sT').value = S.T; body.querySelector('#sD').value = S.dut1 ?? '';
-  body.querySelector('#sDov').checked = S.dov;
-  const lb = body.querySelector('#logBtn'); lb.onclick = () => toggleLog(lb);
-  const bb = body.querySelector('#benchBtn'), bo = body.querySelector('#benchOut');
-  bb.onclick = async () => {
-    bb.disabled = true;
-    const r = await call('bench', { n: 200 }, m => { bo.textContent = t('simRunning', { a: m.done, b: m.of }); });
-    bo.textContent = `${r.answered}/${r.n} · correct ${r.correct}/${r.answered} · p50 ${r.p50.toFixed(0)} ms · p99 ${r.p99.toFixed(0)} ms · max ${r.max.toFixed(0)} ms\n${r.ua}`;
+/* saved results */
+async function panelSaved(body) {
+  let list = [];
+  try { list = await store.listResults(); } catch (e) { list = []; }
+  if (!list.length) { body.innerHTML = `<p class="intro" style="margin-top:20px">${esc(t('savedNone'))}</p>`; return; }
+  body.innerHTML = `<div class="list">${list.map(r => {
+    const a = r.answer, d = a.lat != null ? describe(a.lat, a.lon, a.sigmaKm) : null;
+    const title = d && d.name ? d.name : a.lat != null ? latlon(a.lat, a.lon, 3).join(', ') : t('noTiltTitle');
+    return `<div class="item"><button class="ii" data-open="${r.id}" aria-label="${esc(t('open'))}">${icon(r.trace ? 'film' : 'pin')}</button>
+      <button data-open="${r.id}" style="text-align:left;flex:1"><b>${esc(title)}</b><small>${esc(new Date(r.savedAt).toLocaleString(getLang() === 'th' ? 'th-TH' : 'en-GB'))}${a.sigmaKm ? ' · ±' + esc(dist(a.sigmaKm)) : ''}</small></button>
+      <button class="iconbtn" data-del="${r.id}" aria-label="${esc(t('del'))}" title="${esc(t('del'))}">${icon('trash')}</button></div>`;
+  }).join('')}</div>`;
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSaved(+b.dataset.open));
+  body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!(await ask(t('delQ'), t('delText'), t('del')))) return;
+    await store.deleteResult(+b.dataset.del); panelSaved(body);
+  });
+}
+
+/* settings */
+let log = null;
+function panelSettings(body) {
+  const sw = (id, on) => `<button class="switch" id="${id}" role="switch" aria-checked="${!!on}"><i></i></button>`;
+  const info = app.info;
+  body.innerHTML = `
+    <div class="set"><div>${esc(t('lang'))}</div>${segHtml([['th', 'langTh'], ['en', 'langEn']], getLang()).replace('class="seg"', 'class="seg" style="margin:0"')}</div>
+    <div class="set"><div>${esc(t('red'))}<small>${esc(t('redSub'))}</small></div>${sw('sRed', S.red)}</div>
+    <div class="set"><div>${esc(t('grid'))}</div>${sw('sDov', S.dov)}</div>
+    <h3 class="sub">${esc(t('weather'))}</h3>
+    <div class="set"><div>${esc(t('pressure'))}</div><input class="field" id="sP" type="number" inputmode="decimal" value="${S.P}"></div>
+    <div class="set"><div>${esc(t('temp'))}</div><input class="field" id="sT" type="number" inputmode="decimal" value="${S.T}"></div>
+    <h3 class="sub">${esc(t('tech'))}</h3>
+    <div class="set"><div>${esc(t('dut1'))}<small>${esc(t('dut1Sub'))}</small></div><input class="field" id="sD" type="number" step="0.001" inputmode="decimal" value="${S.dut1 ?? ''}" placeholder="IERS"></div>
+    <div class="set"><div>${esc(t('sensorLog'))}</div><button class="btn small quiet" id="logBtn">${esc(log ? t('logStop') : t('logStart'))}</button></div>
+    <div class="set"><div>${esc(t('speed'))}<pre class="small" id="benchOut"></pre></div><button class="btn small quiet" id="benchBtn">${esc(t('speedRun'))}</button></div>
+    <div class="credits">${info ? `${esc(t('iers', { d: info.iersEnd }))}<br>${esc(t('catalog', { n: info.stars.toLocaleString('en-US') }))}<br>` : ''}
+      ${esc(t('creditsText'))}</div>`;
+  wireSeg(body, v => setLang(v));
+  const tog = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; saveS(); $(id).setAttribute('aria-checked', String(S[key])); after && after(); }; };
+  tog('sRed', 'red', () => { applyRed(); $('redBtn').classList.toggle('on', S.red); }); tog('sDov', 'dov');
+  const num = (id, key, def, nullable) => $(id).addEventListener('change', e => { const v = e.target.value; S[key] = v === '' ? (nullable ? null : def) : (+v || def); saveS(); toast(t('saved')); });
+  num('sP', 'P', 1010); num('sT', 'T', 25); num('sD', 'dut1', null, true);
+  $('logBtn').onclick = () => toggleLog($('logBtn'));
+  $('benchBtn').onclick = async () => {
+    const bb = $('benchBtn'), bo = $('benchOut'); bb.disabled = true;
+    try {
+      const r = await call('bench', { n: 200 }, m => { bo.textContent = t('simRunning', { a: m.done, b: m.of }); });
+      bo.textContent = `${r.answered}/${r.n} · correct ${r.correct}/${r.answered} · p50 ${r.p50.toFixed(0)} ms · p99 ${r.p99.toFixed(0)} ms · max ${r.max.toFixed(0)} ms\n${r.ua}`;
+    } catch (e) { fail(e); }
     bb.disabled = false;
   };
-  dialog({ title: t('settings'), body, buttons: [[t('close'), () => {
-    S.P = +body.querySelector('#sP').value || 1010; S.T = +body.querySelector('#sT').value || 25;
-    const d = body.querySelector('#sD').value; S.dut1 = d === '' ? null : +d; S.dov = body.querySelector('#sDov').checked; saveS(); toast(t('saved'));
-  }]] });
-});
-let log = null;
+}
 function toggleLog(btn) {
   if (!log) {
     log = []; const on = e => { const g = e.accelerationIncludingGravity; if (g) log.push([performance.now().toFixed(1), g.x, g.y, g.z, e.rotationRate?.alpha, e.rotationRate?.beta, e.rotationRate?.gamma].join(',')); };
     if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {});
-    addEventListener('devicemotion', on); log.on = on; btn.querySelector('span').textContent = t('logStop');
+    addEventListener('devicemotion', on); log.on = on; btn.textContent = t('logStop');
   } else {
     removeEventListener('devicemotion', log.on);
     const blob = new Blob(['t_ms,gx,gy,gz,ra,rb,rg\n' + log.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `starnav-sensor-${Date.now()}.csv`; a.click();
-    log = null; btn.querySelector('span').textContent = t('logStart');
+    log = null; btn.textContent = t('logStart');
   }
 }
 
-/* ------------------------------------------------------------ theme, language */
-function applyTheme() {
-  if (S.theme) document.documentElement.dataset.theme = S.theme; else delete document.documentElement.dataset.theme;
-  const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  $('themeBtn').innerHTML = icon(dark ? 'sun' : 'moon');
-}
-$('themeBtn').addEventListener('click', () => {
-  const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  S.theme = dark ? 'light' : 'dark'; saveS(); applyTheme();
+/* ------------------------------------------------------------ language */
+document.addEventListener('langchange', () => {
+  renderPips();
+  if (app.answer && app.screen === 'answer') renderAnswer(app.answer);
+  if (panelKind) openPanel(panelKind);
+  if (app.screen === 'tools') renderTools();
+  app.places && app.mapView && (app.mapView.lang = getLang());
+  status(document.body.dataset.state || 'stReady');
 });
-$('langBtn').addEventListener('click', () => setLang(getLang() === 'th' ? 'en' : 'th'));
-document.addEventListener('langchange', () => { fillPlaces(); drawSliders(); updateDest(); if (page === 'hand') showHand(); stageMsg(mode === 'cam' && !sky.stream ? t('camHint') : mode === 'photo' && !photo ? t('photoEmpty') : ''); });
 
 /* ------------------------------------------------------------ errors */
 function fail(e) {
-  setState('bad', 'stNoStars');
+  status('stError');
   const pre = document.createElement('pre'); pre.textContent = (e && (e.detail || e.stack || e.message)) || String(e);
-  dialog({ title: t('errTitle'), text: t('errText'), body: pre, kind: 'bad', buttons: [[t('close')]] });
+  dialog({ title: t('errTitle'), text: t('errText'), body: pre });
 }
 addEventListener('error', e => console.error(e.error));
 
-/* ------------------------------------------------------------ status bar */
-function tick() {
-  const d = new Date();
-  $('sbTime').textContent = `UTC ${d.toISOString().slice(11, 19)}`;
-}
-setInterval(tick, 1000); tick();
-
 /* ------------------------------------------------------------ boot */
-applyStrings(); fillIcons(); applyTheme(); applyStarAccent(0.64); drawDots(); fillPlaces(); drawSliders(); setNow($('aTime'));
-stageMsg(t('camHint'));
-setState('busy', 'stLoading');
-call('init').then(async r => {
-  setState('ok', 'stReady');
-  const end = new Date((r.eopPredEnd - 40587) * 86400000).toISOString().slice(0, 7);
-  $('sbEop').textContent = `IERS → ${end}`;
-  starList = (await call('starlist')).list;
-  if (mode === 'angles' && !$('aRows').children.length) { addAngleRow(11767); addAngleRow(); }
-  if (location.hash === '#hand' || location.hash === '#sim') document.querySelector(`.tabstrip [data-page=${location.hash.slice(1)}]`).click();
+applyStrings(); fillIcons(); applyRed(); $('redBtn').classList.toggle('on', !!S.red);
+renderPips(); renderTape(null); status('stLoading');
+const camP = startCamera();
+Promise.all([call('init'), loadPlaces('data/places_th.bin').catch(() => null)]).then(async ([r, places]) => {
+  app.places = places;
+  app.info = { stars: r.stars, iersEnd: new Date((r.eopPredEnd - 40587) * 86400000).toISOString().slice(0, 7) };
+  app.starList = (await call('starlist')).list;
+  app.ready = true;
+  const cam = await camP;
+  status(cam ? 'stReady' : 'stNoCam');
+  document.body.dataset.ready = '1';
 }).catch(fail);
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('sbOff').textContent = t('offlineReady'); }).catch(() => {});
-}
-window.__starnav = { call, showAnswer };
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe };

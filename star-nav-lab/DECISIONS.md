@@ -177,3 +177,46 @@ they had been saved from an earlier version of the simulator. They were all reru
 hand sweeps 300 trials, seed 1). The verdicts did not change. The wander limit for a 100 m median is now stated as "under about
 30 µg" (30 µg gives 101 m), where the old sweep had suggested about 25 µg. The self-test in `check/allan.py` was also fixed to the
 datasheet (one-sided) noise convention, which the simulator already used: 150 µg/√Hz gives 13.7 µg at 60 s, not 19.4.
+
+## Redesign (the instrument)
+
+**D29. Direction A, "the instrument", was chosen.** Three directions were drawn as real iPhone-size screens (camera, answer, map) and
+compared side by side (`design/directions/board.jpg`, all three kept in `design/directions/`):
+A "instrument" (near-black, amber, Anuphan, a reticle and an altitude tape), B "title card" (huge poster type, a bar shutter) and
+C "star chart" (a blue alt-az grid over the sky). A won because:
+its shutter is the clearest thumb target and the answer has the clearest order of importance;
+Anuphan stays legible at large Thai sizes, including long village names, which broke B's poster type;
+amber is gentler on dark-adapted eyes than C's blue, and C's grid clutters the live sky.
+Two things were borrowed: B's heavy type (Kanit Black) for the film's big words, and C's alt-az grid for the film's gravity step.
+To change your mind, the two other mockups are kept as HTML; their tokens are in the `<style>` at the top of each file.
+
+**D30. Where the brief overrides the user's UI rules (tetouirules).** The rules ask for a light default and coloured-dot panel titles;
+the brief asks for a near-black screen, one accent and no coloured dots. The brief wins on those two. Everything else in the rules
+still applies: line icons with labels for screen readers, short plain words, the app's own pop-up with the verb on the button,
+toasts, spring and soft motion with a cause, reduced motion respected, no emoji, gradients, glow or blur, and empty states and
+errors that say what to do.
+
+**D31. One continuous space.** The camera, the shot, the photo and (later) the map all fill the screen behind the controls. The shot
+is drawn in place of the video (the stacked frames, stretched so stars show), the matched stars ring in within 0.8 s (brightest
+first, named stars in the accent), and the answer sheet rises at the same moment: nothing waits for the animation.
+While the sheet is up, the picture slides up by 16% of the screen so its middle stays visible.
+
+**D32. Naming a place, honestly.** The answer names a place only when the error allows it (`js/app.js`, `describe`):
+error up to 2 km: the nearest village, hamlet or town within 12 km, "คุณอยู่ใกล้ …";
+up to 30 km: the nearest town or city within 60 km, "คุณอยู่แถว …";
+above 30 km: "ยังบอกชื่อที่ไม่ได้", with the best-known town within 30 km of the centre as a hint;
+no OSM place within 40 km at all: "outside the map of Thailand", with the coordinates.
+One shot from the in-app camera always carries the honest ±111 km of an uncalibrated tilt sensor (D-series above), so a single shot
+never names a place; the sheet says how many more directions to shoot.
+
+**D33. Time and time zone fill themselves in.** The camera uses the phone's clock; a photo uses its EXIF time and offset (the phone's
+zone if the offset is missing). The time is shown only when it is missing (a box to type it, prefilled with the file's date) or looks
+wrong: if the Sun was higher than −6° at the answer, the sky was not dark, and the box appears with that reason.
+
+**D34. Red mode.** One rule makes everything red: the page is drawn grey (`filter: grayscale(1)` on the body) and a full-screen red
+layer multiplies over it (`html.red::after`). The map, the photo, the film and every control are covered without a red palette for
+each. Whether iOS Safari composites `mix-blend-mode` over a live `<video>` is not tested yet (TESTS.md, T11).
+
+**D35. A simulated camera for testing, always labelled.** Headless Chromium has no camera, so `star-nav-lab/shots/fake_sky_y4m.mjs`
+draws a simulated sky as a video file and `fakecam.cjs` plays it as the camera, with simulated tilt sensors and the sky's time.
+It sets a test flag, and the app then labels the status chip "กล้องจำลอง" and every result "ข้อมูลจำลอง ไม่ใช่ผลจริง".

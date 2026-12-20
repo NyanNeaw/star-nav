@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><title>Direction A: Instrument</title>
+<style>
+@font-face{font-family:Anuphan;src:url(../../../fonts/Anuphan.woff2) format('woff2');font-weight:100 700}
+@font-face{font-family:Plex Mono;src:url(../../../fonts/IBMPlexMono-Regular.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Plex Mono;src:url(../../../fonts/IBMPlexMono-Medium.woff2) format('woff2');font-weight:500}
+:root{--bg:#08090b;--ink:#eceef0;--dim:#8b9097;--line:#24272c;--acc:#ffb020;--sheet:#0f1114;--chip:#16181c}
+*{box-sizing:border-box;margin:0}
+body{background:#202226;display:flex;gap:28px;padding:28px;font-family:Anuphan,system-ui,sans-serif;color:var(--ink)}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);border-radius:46px;flex:none}
+.full{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.sb{position:absolute;top:0;left:0;right:0;height:47px;display:flex;justify-content:space-between;align-items:center;padding:0 30px 0 36px;font:600 15px system-ui;z-index:5}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#fff;opacity:.85;z-index:9}
+.mono{font-family:'Plex Mono',ui-monospace,monospace;font-feature-settings:'tnum'}
+.ic{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rb{width:52px;height:52px;border-radius:50%;background:var(--chip);display:grid;place-items:center;color:var(--ink);border:1px solid var(--line)}
+/* camera */
+.top{position:absolute;top:58px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;z-index:4}
+.read{background:rgba(8,9,11,.78);border:1px solid var(--line);border-radius:22px;padding:9px 16px;display:flex;gap:14px;align-items:baseline;font-size:15px}
+.read b{font-weight:600}
+.read .mono{font-size:14px;color:var(--dim)}
+.ret{position:absolute;left:50%;top:44%;width:120px;height:120px;margin:-60px 0 0 -60px;z-index:3}
+.tape{position:absolute;right:14px;top:170px;height:420px;width:44px;z-index:3;color:var(--dim);font-size:11px}
+.tape i{position:absolute;right:0;height:1px;background:#5a6068}
+.tape span{position:absolute;right:16px;transform:translateY(-50%)}
+.tape .now{position:absolute;right:-2px;width:30px;height:2px;background:var(--acc)}
+.tape .nowl{position:absolute;right:34px;transform:translateY(-50%);color:var(--acc);font:500 13px 'Plex Mono'}
+.bottom{position:absolute;left:0;right:0;bottom:46px;display:flex;justify-content:space-around;align-items:center;z-index:4;padding:0 26px}
+.shut{width:84px;height:84px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center}
+.shut i{width:66px;height:66px;border-radius:50%;background:var(--acc)}
+.hint{position:absolute;left:0;right:0;bottom:158px;text-align:center;z-index:4;font-size:16px}
+.hint small{display:block;color:var(--dim);font-size:13px;margin-top:4px}
+.dirs{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.dirs em{font:500 12px 'Plex Mono';font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid #3a3f46;color:var(--dim)}
+.dirs em.on{background:var(--acc);color:#1a1200;border-color:var(--acc)}
+/* answer */
+.dimmer{position:absolute;inset:0;background:rgba(8,9,11,.55);z-index:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-radius:26px 26px 0 0;z-index:4;padding:10px 24px 44px;border-top:1px solid var(--line)}
+.grab{width:40px;height:5px;border-radius:3px;background:#3a3e44;margin:0 auto 18px}
+.k{color:var(--dim);font-size:16px}
+.place{font-size:44px;font-weight:650;line-height:1.25;letter-spacing:0;margin:2px 0 10px}
+.coord{font-size:19px;display:flex;gap:16px;margin-bottom:10px}
+.err{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin-bottom:22px}
+.err svg{color:var(--acc)}
+.row{display:flex;gap:10px}
+.btn{flex:1;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:600}
+.btn.p{background:var(--acc);color:#1a1200}
+.btn.s{background:var(--chip);border:1px solid var(--line)}
+.more{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:space-between;color:var(--dim);font-size:15px}
+.ring{position:absolute;border:1.5px solid var(--acc);border-radius:50%;z-index:2}
+/* map */
+.card{position:absolute;left:12px;right:12px;bottom:34px;background:var(--sheet);border:1px solid var(--line);border-radius:22px;padding:16px 18px;z-index:4;display:flex;gap:16px;align-items:center}
+.card .nm{font-size:21px;font-weight:600}
+.card .d{font-size:15px;color:var(--dim);margin-top:2px}
+.card .big{font:500 30px 'Plex Mono';color:var(--ink)}
+.arrow{width:64px;height:64px;border-radius:50%;border:1.5px solid #3a3f46;display:grid;place-items:center;flex:none;position:relative}
+.arrow small{position:absolute;bottom:-18px;font:500 11px 'Plex Mono';color:var(--dim);white-space:nowrap}
+.osm{position:absolute;left:16px;bottom:12px;font-size:10px;color:#6b7179;z-index:5}
+.maptop{position:absolute;top:58px;left:14px;right:14px;display:flex;justify-content:space-between;z-index:4}
+.chip{background:var(--sheet);border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-size:14px;display:flex;gap:8px;align-items:center}
+.lbl{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%)}
+</style></head><body>
+
+<!-- 1. camera -->
+<div class="phone" id="cam">
+  <canvas class="full" id="sky1"></canvas>
+  <div class="sb"><span>21:30</span><span>● ● ●</span></div>
+  <div class="top">
+    <div class="read"><b>ฟ้าใส</b><span class="mono">เงย 58° · ใต้</span></div>
+    <div class="rb" aria-label="ตั้งค่า"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></div>
+  </div>
+  <svg class="ret" viewBox="0 0 120 120" fill="none" stroke="#eceef0" stroke-width="1.4" opacity=".8"><path d="M60 8v22M60 90v22M8 60h22M90 60h22"/><circle cx="60" cy="60" r="2" fill="#ffb020" stroke="none"/></svg>
+  <div class="tape" id="tape"></div>
+  <div class="hint">ชี้ฟ้าแล้วกดถ่าย ถือนิ่ง 3 วินาที<small>ถ่ายครบ 4 ทิศจะแม่นขึ้นมาก</small><div class="dirs"><em class="on">ต</em><em>อ</em><em>น</em><em>ตก</em></div></div>
+  <div class="bottom">
+    <div class="rb" aria-label="เปิดรูป"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg></div>
+    <div class="shut"><i></i></div>
+    <div class="rb" aria-label="เครื่องมือ"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></div>
+  </div>
+  <div class="home"></div>
+</div>
+
+<!-- 2. answer -->
+<div class="phone">
+  <canvas class="full" id="sky2"></canvas>
+  <div class="dimmer"></div>
+  <div class="sb" style="z-index:5"><span>21:31</span><span>● ● ●</span></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="k">คุณอยู่ใกล้</div>
+    <div class="place" id="pname">ตัวเมืองเลย</div>
+    <div class="coord mono"><span>17.4931° N</span><span>101.7262° E</span></div>
+    <div class="err"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg><span>อาจคลาดได้ราว <b class="mono">±3.4</b> กม.</span></div>
+    <div class="row">
+      <div class="btn p"><svg class="ic" viewBox="0 0 24 24"><path d="M9 4.5l-5 2v13l5-2 6 2 5-2v-13l-5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg>ดูแผนที่</div>
+      <div class="btn s"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>ดูวิธีคิด</div>
+    </div>
+    <div class="more"><span>จาก 4 ภาพ · ดาว 61 ดวง</span><span>รายละเอียด ›</span></div>
+  </div>
+  <div class="home"></div>
+</div>
+
+<!-- 3. map -->
+<div class="phone">
+  <canvas class="full" id="map"></canvas>
+  <div class="sb" style="z-index:5"><span>21:32</span><span>● ● ●</span></div>
+  <div class="maptop"><div class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="chip"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><path d="M12 3l3 9h-6z" fill="#ffb020" stroke="none"/><path d="M12 21l-3-9h6z" opacity=".5"/></svg>ทิศเหนืออยู่ด้านบน</div></div>
+  <div class="card">
+    <div class="arrow"><svg viewBox="0 0 24 24" width="34" height="34" style="transform:rotate(124deg)"><path d="M12 3l5 15-5-3-5 3z" fill="#ffb020"/></svg><small>±4°</small></div>
+    <div style="flex:1;min-width:0"><div class="nm" id="pinname">บ้านนาโป่ง</div><div class="d">ตะวันออกเฉียงใต้ · 124°</div></div>
+    <div class="big" id="pinkm">17.2<small style="font-size:14px;color:var(--dim)"> กม.</small></div>
+  </div>
+  <div class="osm">© OpenStreetMap contributors</div>
+  <div class="home"></div>
+</div>
+
+<script type="module">
+import { sky, map, DEMO } from './mock.js';
+// altitude tape: 0-90 degrees, the phone at 58
+const tape = document.getElementById('tape');
+for (let a = 20; a <= 90; a += 5) { const y = (90 - a) / 70 * 420; tape.insertAdjacentHTML('beforeend', `<i style="top:${y}px;width:${a % 10 ? 7 : 13}px"></i>` + (a % 10 ? '' : `<span class="mono" style="top:${y}px">${a}</span>`)); }
+tape.insertAdjacentHTML('beforeend', `<div class="now" style="top:${(90 - 58) / 70 * 420}px"></div><div class="nowl" style="top:${(90 - 58) / 70 * 420}px">58°</div>`);
+await document.fonts.ready;
+const s = await sky(document.getElementById('sky1'));
+const g2 = document.getElementById('sky2'); await sky(g2);
+// the named stars lit on the answer screen
+{ const g = g2.getContext('2d'); g.strokeStyle = '#ffb020'; g.lineWidth = 2.4; for (const st of s.sc.stars.slice(0, 40)) { g.beginPath(); g.arc(st.x, st.y, 13, 0, 7); g.stroke(); } }
+const m = await map(document.getElementById('map'), { land: '#121519', sea: '#07090c', water: '#0c1b27', label: '#d4d8dc', halo: '#07090c', font: 'Anuphan' }, { km: 9, offsetY: 60, overlay: (g, v) => {
+  const [x, y] = v.screenOf(DEMO.lon, DEMO.lat), r = DEMO.sigmaKm * v.pxPerKm(DEMO.lat);
+  g.fillStyle = 'rgba(255,176,32,.10)'; g.strokeStyle = '#ffb020'; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  const [px, py] = v.screenOf(DEMO.pin.lon, DEMO.pin.lat);
+  g.setLineDash([6, 5]); g.strokeStyle = '#eceef0'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#eceef0'; g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); g.fillStyle = '#08090b'; g.beginPath(); g.arc(px, py, 2.4, 0, 7); g.fill();
+  g.font = '600 13px Anuphan'; g.fillStyle = '#ffb020'; g.fillText('คุณอยู่ในวงนี้', x - 40, y - r - 8);
+} });
+const n = m.nearest(DEMO.pin.lat, DEMO.pin.lon, 3), d = m.gc(DEMO.lat, DEMO.lon, DEMO.pin.lat, DEMO.pin.lon);
+document.getElementById('pinname').textContent = m.places.th(n.i);
+document.getElementById('pinkm').firstChild.textContent = d.km.toFixed(1);
+document.title = 'ready';
+</script>
+</body></html>

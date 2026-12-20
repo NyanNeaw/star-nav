@@ -45,7 +45,7 @@ function givenBlock(inp, method) {
   const stars = method === 'polaris' ? inp.polaris.stars : inp.stars;
   stars.forEach((s, k) => rows.push([`${k + 1}. ${esc(s.name)}`, `α′ ${s.alphaP.toFixed(4)}°, δ ${s.delta.toFixed(4)}°, h′ ${s.hApp.toFixed(4)}°${method === 'polaris' && k === 1 ? (s.east ? (getLang() === 'th' ? ' · อยู่ทางตะวันออก' : ' · in the east') : (getLang() === 'th' ? ' · อยู่ทางตะวันตก' : ' · in the west')) : ''}`]));
   if (method === 'two') rows.push(['c', inp.leftOf ? (getLang() === 'th' ? 'บวก: ดาว 2 อยู่ทางซ้ายเมื่อหันหน้าหาดาว 1' : '+ : star 2 is on your left facing star 1') : (getLang() === 'th' ? 'ลบ: ดาว 2 อยู่ทางขวาเมื่อหันหน้าหาดาว 1' : '− : star 2 is on your right facing star 1')]);
-  return `<div class="given"><div class="dt"><span class="dot gold"></span>${t('handGiven')}</div>${rows.map(r => `<div class="kv"><span>${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>`;
+  return `<div class="given"><div class="dt">${t('handGiven')}</div>${rows.map(r => `<div class="kv"><span>${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>`;
 }
 
 function stepList(steps) {

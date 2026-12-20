@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><title>Direction C: Star chart</title>
+<style>
+@font-face{font-family:Bai;src:url(../../../fonts/BaiJamjuree-Bold.woff2) format('woff2');font-weight:700}
+@font-face{font-family:Bai;src:url(../../../fonts/BaiJamjuree-SemiBold.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Bai;src:url(../../../fonts/BaiJamjuree-Regular.woff2) format('woff2');font-weight:400}
+:root{--bg:#070a0d;--ink:#e6edf2;--dim:#7f8b96;--line:#1f2a33;--acc:#9cc8ff}
+*{box-sizing:border-box;margin:0}
+body{background:#202226;display:flex;gap:28px;padding:28px;font-family:Bai,system-ui,sans-serif;color:var(--ink)}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);border-radius:46px;flex:none}
+.full{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.sb{position:absolute;top:0;left:0;right:0;height:47px;display:flex;justify-content:space-between;align-items:center;padding:0 30px 0 36px;font:600 15px system-ui;z-index:5}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#fff;opacity:.85;z-index:9}
+.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+svg.grid{position:absolute;inset:0;z-index:2}
+.legend{position:absolute;left:16px;top:58px;z-index:4;border:1px solid var(--acc);padding:8px 12px;font-size:13px;color:var(--acc);background:var(--bg)}
+.legend b{display:block;font-size:17px;color:var(--ink);font-weight:600}
+.ghost{width:50px;height:50px;border:1px solid #3a4651;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--ink)}
+.bottom{position:absolute;left:0;right:0;bottom:44px;display:flex;justify-content:space-around;align-items:center;z-index:4;padding:0 30px}
+.ap{width:86px;height:86px}
+.cap{position:absolute;left:0;right:0;bottom:150px;text-align:center;z-index:4;font-size:15px;color:var(--ink)}
+.cap small{display:block;color:var(--dim);font-size:12px;letter-spacing:1px;margin-top:3px}
+/* answer */
+.plate{position:absolute;left:14px;right:14px;bottom:34px;z-index:4;background:var(--bg);border:1px solid #33414d;padding:18px 18px 16px}
+.plate:before{content:"";position:absolute;inset:4px;border:1px solid var(--line);pointer-events:none}
+.plate .k{font-size:12px;letter-spacing:3px;color:var(--acc)}
+.plate .nm{font-size:40px;font-weight:700;line-height:1.2;margin:4px 0 12px}
+.dms{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #33414d;border-bottom:1px solid #33414d;margin-bottom:12px}
+.dms div{padding:8px 0;font-size:20px;font-weight:600}
+.dms div+div{border-left:1px solid #33414d;padding-left:12px}
+.dms small{display:block;font-size:11px;color:var(--dim);font-weight:400;letter-spacing:1px}
+.err{font-size:15px;color:var(--ink);margin-bottom:14px}
+.btns{display:flex;gap:8px}
+.btns div{flex:1;height:48px;border:1px solid var(--acc);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px}
+.btns div.p{background:var(--acc);color:#061019}
+/* map */
+.edge{position:absolute;font-size:10px;color:var(--dim);z-index:4}
+.card{position:absolute;left:14px;right:14px;bottom:34px;background:var(--bg);border:1px solid #33414d;z-index:4;padding:14px 16px;display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center}
+.card .nm{font-size:19px;font-weight:600}.card .d{font-size:13px;color:var(--dim)}
+.card .km{font-size:28px;font-weight:700}
+.osm{position:absolute;left:16px;bottom:150px;font-size:10px;color:#6b7680;z-index:5}
+</style></head><body>
+
+<div class="phone">
+  <canvas class="full" id="sky1"></canvas>
+  <svg class="grid" id="grid" viewBox="0 0 780 1688" preserveAspectRatio="xMidYMid slice"></svg>
+  <div class="sb"><span>21:30</span><span>● ● ●</span></div>
+  <div class="legend">กล้องชี้<b>เงย 58° · ทิศ 175°</b></div>
+  <div style="position:absolute;right:16px;top:58px;z-index:4" class="ghost"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></div>
+  <div class="cap">ถ่าย 1 จาก 4 ทิศ<small>เส้นวงกลมคือมุมเงยจากขอบฟ้า</small></div>
+  <div class="bottom">
+    <div class="ghost"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-4 4 3 3-2 4 3"/></svg></div>
+    <svg class="ap" viewBox="0 0 86 86" fill="none" stroke="#e6edf2" stroke-width="1.4"><circle cx="43" cy="43" r="41"/><circle cx="43" cy="43" r="33" fill="#9cc8ff" stroke="none"/><g stroke="#061019" stroke-width="1.2"><path d="M43 10l14 25M76 43l-25 14M43 76l-14-25M10 43l25-14M66 20l-8 27M20 66l8-27"/></g></svg>
+    <div class="ghost"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+  </div>
+  <div class="home"></div>
+</div>
+
+<div class="phone">
+  <canvas class="full" id="sky2"></canvas>
+  <svg class="grid" id="grid2" viewBox="0 0 780 1688" preserveAspectRatio="xMidYMid slice"></svg>
+  <div class="sb"><span>21:31</span><span>● ● ●</span></div>
+  <div class="plate">
+    <div class="k">ตำแหน่งของคุณ</div>
+    <div class="nm">ใกล้ตัวเมืองเลย</div>
+    <div class="dms"><div>17°29′35″ N<small>ละติจูด</small></div><div>101°43′34″ E<small>ลองจิจูด</small></div></div>
+    <div class="err">ขอบเขตความคลาด ±3.4 กม. (ดาว 61 ดวง · 4 ภาพ)</div>
+    <div class="btns"><div class="p">แผนที่</div><div>วิธีคิด</div></div>
+  </div>
+  <div class="home"></div>
+</div>
+
+<div class="phone">
+  <canvas class="full" id="map"></canvas>
+  <div class="sb" style="z-index:5"><span>21:32</span><span>● ● ●</span></div>
+  <div id="edges"></div>
+  <div class="osm">© OpenStreetMap contributors</div>
+  <div class="card">
+    <svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="30" fill="none" stroke="#33414d"/><text x="32" y="12" fill="#7f8b96" font-size="9" text-anchor="middle" font-family="Bai">N</text><g transform="rotate(124 32 32)"><path d="M32 10l7 26h-14z" fill="#9cc8ff"/><path d="M32 54l-7-18h14z" fill="#33414d"/></g></svg>
+    <div><div class="nm" id="pinname">บ้านนาโป่ง</div><div class="d">ทิศ 124° ± 4°</div></div>
+    <div class="km" id="pinkm">17.2<small style="font-size:13px"> กม.</small></div>
+  </div>
+  <div class="home"></div>
+</div>
+
+<script type="module">
+import * as A from '../../../js/astro.js';
+import { rayToPixel } from '../../../js/solve.js';
+import { sky, map, DEMO } from './mock.js';
+await document.fonts.ready;
+const s = await sky(document.getElementById('sky1'));
+const g2 = document.getElementById('sky2'); await sky(g2);
+// alt-az grid from the simulated camera pose
+function grid(svg, sc) {
+  const { frame, Rcs, cam } = sc; const dir = (h, a) => A.add(A.add(A.scale(frame.N, Math.cos(h) * Math.cos(a)), A.scale(frame.E, Math.cos(h) * Math.sin(a))), A.scale(frame.U, Math.sin(h)));
+  let out = '';
+  for (let alt = 20; alt <= 80; alt += 10) {
+    let d = ''; for (let az = 0; az <= 360; az += 1) { const p = rayToPixel(A.mtxv(Rcs, dir(alt * A.D2R, az * A.D2R)), cam); if (p && p[0] > -200 && p[0] < 980 && p[1] > -200 && p[1] < 1900) d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); else if (d && !d.endsWith('|')) d += '|'; }
+    out += d.split('|').filter(x => x.length > 10).map(x => `<path d="${x.startsWith('M') ? x : 'M' + x.slice(1)}" stroke="#9cc8ff" stroke-opacity=".38" fill="none" stroke-width="1.6"/>`).join('');
+    const lp = rayToPixel(A.mtxv(Rcs, dir(alt * A.D2R, 175 * A.D2R)), cam); if (lp) out += `<text x="${lp[0] + 8}" y="${lp[1] - 8}" fill="#9cc8ff" font-size="22" font-family="Bai">${alt}°</text>`;
+  }
+  for (let az = 0; az < 360; az += 15) { let d = ''; for (let alt = 15; alt <= 88; alt += 1) { const p = rayToPixel(A.mtxv(Rcs, dir(alt * A.D2R, az * A.D2R)), cam); if (p && p[0] > -100 && p[0] < 880 && p[1] > -100 && p[1] < 1800) d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } if (d) out += `<path d="${d}" stroke="#9cc8ff" stroke-opacity=".22" fill="none" stroke-width="1.2"/>`; }
+  svg.innerHTML = out;
+}
+grid(document.getElementById('grid'), s.sc); grid(document.getElementById('grid2'), s.sc);
+{ const g = g2.getContext('2d'); g.strokeStyle = '#9cc8ff'; g.lineWidth = 2; for (const st of s.sc.stars.slice(0, 40)) { g.beginPath(); g.moveTo(st.x - 16, st.y); g.lineTo(st.x - 7, st.y); g.moveTo(st.x + 7, st.y); g.lineTo(st.x + 16, st.y); g.moveTo(st.x, st.y - 16); g.lineTo(st.x, st.y - 7); g.moveTo(st.x, st.y + 7); g.lineTo(st.x, st.y + 16); g.stroke(); } }
+const m = await map(document.getElementById('map'), { land: '#0d1216', sea: '#060809', water: '#0a1a28', label: '#cfdae3', labelDim: '#7f8b96', halo: '#060809', font: 'Bai' }, { km: 9, offsetY: 70, overlay: (g, v) => {
+  // graticule every 0.05 degrees
+  g.strokeStyle = 'rgba(156,200,255,.16)'; g.lineWidth = 1;
+  const [lo0, la1] = v.lonLatAt(0, 0), [lo1, la0] = v.lonLatAt(v.w, v.h), edges = [];
+  for (let lo = Math.ceil(lo0 / .05) * .05; lo < lo1; lo += .05) { const [x] = v.screenOf(lo, la0); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, v.h); g.stroke(); edges.push(`<div class="edge" style="left:${x + 3}px;top:50px">${lo.toFixed(2)}°</div>`); }
+  for (let la = Math.ceil(la0 / .05) * .05; la < la1; la += .05) { const [, y] = v.screenOf(lo0, la); g.beginPath(); g.moveTo(0, y); g.lineTo(v.w, y); g.stroke(); edges.push(`<div class="edge" style="left:4px;top:${y - 13}px">${la.toFixed(2)}°</div>`); }
+  document.getElementById('edges').innerHTML = edges.join('');
+  const [x, y] = v.screenOf(DEMO.lon, DEMO.lat), r = DEMO.sigmaKm * v.pxPerKm(DEMO.lat);
+  g.strokeStyle = '#9cc8ff'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  for (let k = 0; k < 36; k++) { const a = k / 36 * 2 * Math.PI, L = k % 9 ? 5 : 10; g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r - L), y + Math.sin(a) * (r - L)); g.stroke(); }
+  const [px, py] = v.screenOf(DEMO.pin.lon, DEMO.pin.lat);
+  g.setLineDash([2, 4]); g.beginPath(); g.moveTo(x, y); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.arc(px, py, 7, 0, 7); g.stroke(); g.beginPath(); g.moveTo(px - 12, py); g.lineTo(px + 12, py); g.moveTo(px, py - 12); g.lineTo(px, py + 12); g.stroke();
+} });
+const n = m.nearest(DEMO.pin.lat, DEMO.pin.lon, 3), d = m.gc(DEMO.lat, DEMO.lon, DEMO.pin.lat, DEMO.pin.lon);
+document.getElementById('pinname').textContent = m.places.th(n.i);
+document.getElementById('pinkm').firstChild.textContent = d.km.toFixed(1);
+document.title = 'ready';
+</script>
+</body></html>

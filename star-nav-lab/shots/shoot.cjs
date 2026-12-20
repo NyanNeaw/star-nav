@@ -14,7 +14,7 @@ async function page(b, { scheme = 'light', lang = 'th' } = {}) {
   const p = await ctx.newPage();
   p.on('pageerror', e => console.log('pageerror', e.message));
   await p.goto(URL);
-  await p.waitForFunction(() => document.querySelector('#state span').dataset.t === 'stReady', null, { timeout: 60000 });
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
   await p.waitForTimeout(600);
   return p;
 }

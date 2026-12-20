@@ -6,8 +6,8 @@ const { chromium, devices } = require('playwright');
   p.on('console', m => console.log('console', m.type(), m.text()));
   p.on('pageerror', e => console.log('pageerror', e.message));
   await p.goto(process.env.STARNAV_URL || 'http://localhost:8765/star-nav/');   // serve the folder that holds the repo
-  await p.waitForFunction(() => document.querySelector('#state span').dataset.t === 'stReady', null, { timeout: 30000 }).catch(e => console.log('not ready'));
-  console.log('state', await p.textContent('#state'));
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 30000 }).catch(e => console.log('not ready'));
+  console.log('state', await p.textContent('#read'));
   await p.screenshot({ path: process.argv[2] || 'smoke.png' });
   await b.close();
 })();

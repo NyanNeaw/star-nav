@@ -4,11 +4,13 @@ import * as A from './astro.js';
 import { prepareCatalog, starLabel } from './catalog.js';
 import { detectStars, luminance } from './detect.js';
 import { plateSolve } from './solve.js';
-import { solveShot, solveSession, solveAltitudes, polarisLatitude } from './locate.js';
+import { solveShot, solveSession, solveAltitudes, polarisLatitude, rotDev } from './locate.js';
+import { renderSky } from './skyphoto.js';
 import { makeDov } from './dov.js';
 import { BASE, SCEN, runTrial, dovSampler } from './budget.js';
 import { rng, makeScene } from './synth.js';
 import { tableFor, pickPair } from './hand.js';
+import { buildTrace } from './trace.js';
 
 const base = new URL('../data/', import.meta.url);
 let catalog, eop, dov, dovSim, ready;
@@ -30,6 +32,7 @@ async function init() {
 
 // shots kept for the session solve (turn the phone, shoot again)
 let shots = [];
+const SHOTS = () => shots;
 
 const deg = x => x * A.R2D;
 function starInfo(i) {
@@ -44,7 +47,8 @@ function photo(m) {
   const lum = m.lum ? new Float32Array(m.lum) : luminance(new Uint8ClampedArray(m.rgba), m.w, m.h);
   const det = detectStars(lum, m.w, m.h, { sigma: m.sigma ?? 5 });
   const tDet = performance.now() - t0;
-  const ps = plateSolve(det.stars, m.w, m.h, catalog.index, { budgetMs: m.budgetMs ?? 1000 });
+  const ptrace = m.trace ? {} : undefined;
+  const ps = plateSolve(det.stars, m.w, m.h, catalog.index, { budgetMs: m.budgetMs ?? 1000, trace: ptrace });
   const out = { detected: det.stars.length, detectMs: tDet, ok: ps.ok, w: m.w, h: m.h, imgStars: det.stars.slice(0, 120).map(s => [s.x, s.y, s.flux]) };
   if (!ps.ok) return out;
   out.solveMs = ps.ms; out.log10Odds = ps.logOdds; out.rmsPx = ps.rmsPx; out.fovDeg = deg(2 * Math.atan(Math.hypot(m.w, m.h) / 2 / ps.cam.f));
@@ -54,14 +58,15 @@ function photo(m) {
   out.centre = { ra: deg(ra), dec: deg(dec) };
   out.matches = ps.pairs.map(p => ({ ...starInfo(p.cat), x: det.stars[p.img].x, y: det.stars[p.img].y, confirmed: p.confirmed, ambiguous: p.ambiguous, residPx: Math.hypot(p.dx, p.dy) }));
   out.dut1 = ctx.dut1; out.dut1Known = ctx.dut1Known; out.dut1Predicted = ctx.dut1Predicted;
-  if (!m.upDev) return out;
-  const s = solveShot(ps, det.stars, m.upDev, ctx, catalog.stars, { blend: catalog.blend, P: m.weather?.P, T: m.weather?.T });
+  if (!m.upDev) { if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop }); return out; }
+  const s = solveShot(ps, det.stars, m.upDev, ctx, catalog.stars, { blend: catalog.blend, P: m.weather?.P, T: m.weather?.T, trace: !!m.trace });
   const sigma = m.sigmaUp ?? 0.02 * A.D2R;
   shots.push({ R: s.R, upDev: m.upDev, ctx, sigma, lat: s.lat, lon: s.lon, axisAz: s.axisAz, axisAlt: s.axisAlt, n: s.pairs.length, time: m.utcMs });
   out.shot = { lat: deg(s.lat), lon: deg(s.lon), axisAlt: deg(s.axisAlt), axisAz: deg(s.axisAz), used: s.pairs.length };
   out.session = sessionAnswer();
   // the two stars to give the student: this shot's named matches
   out.hand = handPayload(s.lat, s.lon, ctx, s.pairs.filter(p => p.confirmed && catalog.stars[p.cat][8]).map(p => p.cat), m.utcMs, m.weather);
+  if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop, s, shots, session: out.session, prefix: shots.map((_, k) => sessionAnswer(shots.slice(0, k + 1))), dov });
   return out;
 }
 
@@ -96,7 +101,7 @@ function example() {
   return hand;
 }
 
-function sessionAnswer() {
+function sessionAnswer(shots = SHOTS()) {
   if (!shots.length) return null;
   const azs = shots.map(s => s.axisAz);
   // how far round the shots go: a single direction leaves the tilt error in
@@ -165,6 +170,23 @@ function simulate(m, post) {
 }
 
 
+/* The demo: SIMULATED sky pictures for a known place and time, with a
+   known tilt-sensor bias added to "up" (the error the turning cancels).
+   The pictures then go through the same detector and solver as a real one. */
+export const DEMO = { lat: 17.4867, lon: 101.7266, utcMs: Date.UTC(2026, 0, 15, 14, 30), tzH: 7, W: 1134, H: 1512, fovDeg: 72,
+  shots: [{ az: 160, alt: 58, roll: 2 }, { az: 250, alt: 55, roll: -3 }, { az: 340, alt: 52, roll: 1 }, { az: 70, alt: 56, roll: -2 }],
+  biasDeg: [0.55, -0.4, 0] };
+function demoShot(m) {
+  const D = DEMO, k = m.k % D.shots.length, q = D.shots[k];
+  const utcMs = D.utcMs + k * 75000;
+  const f = Math.hypot(D.W, D.H) / 2 / Math.tan(D.fovDeg / 2 * A.D2R);
+  const sc = makeScene({ lat: D.lat * A.D2R, lon: D.lon * A.D2R, utcMs, eop, stars: catalog.stars, alt: q.alt * A.D2R, az: q.az * A.D2R, roll: q.roll * A.D2R,
+    W: D.W, H: D.H, f, k1: 0.015, magLimit: 5.0, centroidPx: 0.25, magNoise: 0.15, seed: 11 + k });
+  const rgba = renderSky(sc.stars, D.W, D.H, catalog.stars, { seed: 21 + k, gain: 255, psf: 1.4, bg: 8, ridge: 0.95, glowX: 0.5 + 0.3 * Math.sin(k), glowY: 1.2 });
+  const upDev = rotDev(sc.upDev, D.biasDeg.map(x => x * A.D2R));
+  return { rgba: rgba.buffer, w: D.W, h: D.H, utcMs, tzH: D.tzH, upDev, truth: { lat: D.lat, lon: D.lon }, biasDeg: D.biasDeg, k, n: D.shots.length, transfer: [rgba.buffer] };
+}
+
 /* Speed test for a real phone (TESTS.md, T6): the goal-2 benchmark, half
    the sky covered, run on this device. SIMULATED star fields. */
 function bench(m, post) {
@@ -203,13 +225,15 @@ onmessage = async e => {
     if (m.type === 'init') out = { stars: catalog.stars.length, eopEnd: eop.last_measured_mjd, eopPredEnd: eop.mjd0 + eop.step_days * (eop.dut1.length - 1) };
     else if (m.type === 'photo') out = photo(m);
     else if (m.type === 'reset') { shots = []; out = {}; }
+    else if (m.type === 'demoShot') out = demoShot(m);
     else if (m.type === 'altitudes') out = altitudes(m);
     else if (m.type === 'sky') out = sky(m);
     else if (m.type === 'example') out = example();
     else if (m.type === 'bench') out = bench(m, post);
     else if (m.type === 'simulate') out = simulate(m, post);
     else if (m.type === 'starlist') out = { list: catalog.stars.map((s, i) => [i, s[0], starLabel(s), s[6], !!s[8]]).filter(x => x[3] <= 3.5) };
-    post({ type: 'done', ...out });
+    const tr = out && out.transfer; if (tr) delete out.transfer;
+    postMessage({ id: m.id, type: 'done', ...out }, tr || []);
   } catch (err) {
     post({ type: 'error', message: String(err && err.message || err), stack: String(err && err.stack || '') });
   }

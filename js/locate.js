@@ -73,6 +73,7 @@ export function solveShot(plate, stars, upDev, ctx, catalogue, opts = {}) {
   const Zcam = norm(devToCam(upDev));
   let lat = 0, lon = 0, Zsky = null, frame = null;
   const obs = new Float64Array(app.length);
+  const T = opts.trace ? { iters: [] } : null;     // optional record for the method view; changes nothing
   // focal length and distortion are refitted every pass: the plate solve's
   // focal length has soaked up refraction (a radial squeeze toward the
   // zenith), and leaving it would tilt the zenith
@@ -96,11 +97,20 @@ export function solveShot(plate, stars, upDev, ctx, catalogue, opts = {}) {
     Zsky = norm(mxv(R, Zcam));
     [lat, lon] = A.latLonFromZenith(Zsky, ctx);
     frame = A.enu(lat, lon, ctx);
+    if (T) T.iters.push({ Zsky, lat, lon, f: cam.f, k1: cam.k1, pairs: plate.pairs.length });
+  }
+  if (T) {
+    // how far refraction moved each star toward the zenith, for the last pass
+    T.refraction = plate.pairs.map(p => {
+      const v = [app[3 * p.cat], app[3 * p.cat + 1], app[3 * p.cat + 2]], o = [obs[3 * p.cat], obs[3 * p.cat + 1], obs[3 * p.cat + 2]];
+      const w = A.diurnalAberration(v, frame);
+      return { img: p.img, cat: p.cat, alt: Math.asin(Math.max(-1, Math.min(1, dot(w, frame.U)))), refr: Math.acos(Math.min(1, dot(norm(w), norm(o)))) };
+    });
   }
   // camera axis: where it pointed
   const axis = norm(mxv(R, [0, 0, 1]));
   const aa = A.altAz(axis, frame);
-  return { lat, lon, Zsky, Zcam, R, cam, ctx, axisAlt: aa[0], axisAz: aa[1], frame, refco: rc, pairs: plate.pairs, obsVecs: obs };
+  return { lat, lon, Zsky, Zcam, R, cam, ctx, axisAlt: aa[0], axisAz: aa[1], frame, refco: rc, pairs: plate.pairs, obsVecs: obs, ...(T ? { strace: T } : {}) };
 }
 
 /* ------------------------------------------------------------ several shots, unknown tilt error */

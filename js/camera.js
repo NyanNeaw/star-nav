@@ -8,28 +8,41 @@ import { upFromOrientation } from './locate.js';
 export class Sky {
   constructor(video) { this.video = video; this.motion = []; this.orient = null; this.stream = null; }
 
-  /* Must run inside a tap: iOS asks for both permissions only then. */
-  async start() {
+  /* iOS asks for motion only inside a tap; the camera can start without one. */
+  async askMotion() {
     let motionOk = true;
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       try { motionOk = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch (e) { motionOk = false; }
       try { if (DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) {}
     }
+    this.listen();
+    return motionOk;
+  }
+  listen() {
+    if (this._onMotion) return;
     addEventListener('devicemotion', this._onMotion = e => {
       const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
       this.motion.push({ t: performance.now(), g: [g.x, g.y, g.z], rr: e.rotationRate ? [e.rotationRate.alpha, e.rotationRate.beta, e.rotationRate.gamma] : null });
       if (this.motion.length > 4000) this.motion.splice(0, 1000);
     });
-    addEventListener('deviceorientation', this._onOrient = e => { if (e.beta != null) this.orient = { beta: e.beta, gamma: e.gamma, t: performance.now() }; });
+    addEventListener('deviceorientation', this._onOrient = e => {
+      if (e.beta != null) this.orient = { beta: e.beta, gamma: e.gamma, alpha: e.alpha, heading: e.webkitCompassHeading ?? null, headingAcc: e.webkitCompassAccuracy ?? null, absolute: !!e.absolute, t: performance.now() };
+    });
+  }
+  async startVideo() {
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
     this.video.srcObject = this.stream; this.video.muted = true; this.video.playsInline = true;
     await this.video.play();
+  }
+  /* Must run inside a tap: iOS asks for both permissions only then. */
+  async start() {
+    const motionOk = await this.askMotion();
+    await this.startVideo();
     return { motionOk };
   }
 
   stop() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    removeEventListener('devicemotion', this._onMotion); removeEventListener('deviceorientation', this._onOrient);
     this.stream = null;
   }
 

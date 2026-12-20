@@ -15,13 +15,13 @@ const URL = process.env.STARNAV_URL || 'http://localhost:8765/star-nav/';
   await p.goto(new globalThis.URL('../', URL).href).catch(() => {});
   await p.evaluate(() => caches.open('other-site-cache').then(c => c.put('/x', new Response('x'))));
   await p.goto(URL);
-  await p.waitForFunction(() => document.querySelector('#state span').dataset.t === 'stReady', null, { timeout: 60000 });
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await p.waitForFunction(async () => { const ks = await caches.keys(); const k = ks.find(k => k.startsWith('starnav-')); return k && (await (await caches.open(k)).keys()).length >= 28; }, null, { timeout: 60000, polling: 500 });
+  await p.waitForFunction(async () => { const ks = await caches.keys(); const k = ks.find(k => k.startsWith('starnav-')); const want = ((await (await fetch('sw.js')).text()).match(/FILES = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g) || []).length; return k && (await (await caches.open(k)).keys()).length >= want; }, null, { timeout: 60000, polling: 500 });
   const keys = await p.evaluate(() => caches.keys());
   await ctx.setOffline(true);
   await p.reload();
-  await p.waitForFunction(() => document.querySelector('#state span').dataset.t === 'stReady', null, { timeout: 60000 });
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
   const res = await p.evaluate(() => window.__starnav.call('example'));
   const out = { cachesAfterInstall: keys, otherCacheKept: keys.includes('other-site-cache'), offlineReloadReady: true,
     offlineSolve: !!(res && res.stars && res.stars.length), errors };
