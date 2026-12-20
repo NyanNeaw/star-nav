@@ -12,7 +12,7 @@ import * as store from './store.js';
 
 /* What is built so far. The method view, the demo and the map switch on in
    later commits; until then the answer screen works without them. */
-export const FEATURES = { method: false, map: false, demo: false };
+export const FEATURES = { method: true, map: false, demo: false };
 
 /* ------------------------------------------------------------ worker */
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -456,7 +456,7 @@ let methodMod = null, mapMod = null;
 async function openMethod() {
   if (!app.trace) return;
   methodMod = methodMod || await import('./method.js');
-  methodMod.openMethod(app.trace, { onClose: () => {} });
+  methodMod.openMethod(app.trace, { frame: app.frame, places: app.places, stepsReady: false, onClose: () => {} });
 }
 async function openMap() {
   mapMod = mapMod || await import('./mapscreen.js');

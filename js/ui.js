@@ -14,6 +14,7 @@ const P = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   map: '<path d="M9 4.5l-5 2v13l5-2 6 2 5-2v-13l-5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>',
+  pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   steps: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.5h1.5v2M4 11.5h2l-2 2h2M4 17h2v2H4"/>',
   north: '<path d="M12 3l4 10h-8z"/><path d="M8 13l4 8 4-8"/>',
   eye: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>',

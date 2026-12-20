@@ -67,7 +67,7 @@ const S = {
     stNoStarsSt: 'ไม่เจอดาว', stNoMatch: 'ยังจับคู่ดาวไม่ได้', stNamed: 'จำดาวได้ {n} ดวง', stFound: 'ได้ตำแหน่งแล้ว', stError: 'ผิดพลาด',
     whenSub: 'เวลาของเครื่องนี้', simNone: 'ทุกรอบหาตำแหน่งไม่ได้ ลองเพิ่มจำนวนภาพ', langTh: 'ไทย', langEn: 'English', distance: 'ระยะทาง',
     creditsText: 'ข้อมูลแผนที่ © OpenStreetMap contributors (ODbL) · แคตตาล็อกดาว HYG v4.1 (CC BY-SA) · ตาราง IERS · GGMplus (Curtin University) · ฟอนต์ Anuphan, IBM Plex Mono, Kanit (OFL)',
-    replay: 'ดูอีกครั้ง', next: 'ถัดไป', prev: 'ก่อนหน้า', skip: 'ข้าม',
+    replay: 'ดูอีกครั้ง', pause: 'หยุดชั่วคราว', play: 'เล่นต่อ', next: 'ถัดไป', prev: 'ก่อนหน้า', skip: 'ข้าม',
   },
   en: {
     appName: 'Star Nav',
@@ -124,7 +124,7 @@ const S = {
     stNoStarsSt: 'No stars', stNoMatch: 'No match yet', stNamed: '{n} stars named', stFound: 'Position found', stError: 'Error',
     whenSub: 'This phone’s time', simNone: 'No run found a position. Try more shots', langTh: 'ไทย', langEn: 'English', distance: 'Distance',
     creditsText: 'Map data © OpenStreetMap contributors (ODbL) · HYG v4.1 star catalogue (CC BY-SA) · IERS tables · GGMplus (Curtin University) · Fonts: Anuphan, IBM Plex Mono, Kanit (OFL)',
-    replay: 'Watch again', next: 'Next', prev: 'Back', skip: 'Skip',
+    replay: 'Watch again', pause: 'Pause', play: 'Play', next: 'Next', prev: 'Back', skip: 'Skip',
   },
 };
 

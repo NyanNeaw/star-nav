@@ -220,3 +220,42 @@ each. Whether iOS Safari composites `mix-blend-mode` over a live `<video>` is no
 **D35. A simulated camera for testing, always labelled.** Headless Chromium has no camera, so `star-nav-lab/shots/fake_sky_y4m.mjs`
 draws a simulated sky as a video file and `fakecam.cjs` plays it as the camera, with simulated tilt sensors and the sky's time.
 It sets a test flag, and the app then labels the status chip "กล้องจำลอง" and every result "ข้อมูลจำลอง ไม่ใช่ผลจริง".
+
+## The method film
+
+**D36. The film follows the code, which differs from the brief's list in four places.** The brief's 12 steps were checked
+against `solve.js`, `locate.js`, `detect.js` and `astro.js`. Where they differ, the film shows what the code does:
+1. *Gravity comes before refraction, and they repeat.* The brief has refraction (8) then gravity (9). The code needs the zenith
+   first, because refraction bends a star toward the zenith: `solveShot` takes "up" from gravity, finds the zenith (Z_sky = R·Z_cam),
+   corrects every star for refraction and diurnal aberration toward that zenith, refits, and repeats 6 times. So step 8 is
+   "which way is up" and step 9 is refraction, ending with the 6 passes (their real latitude and longitude, settling).
+   Without a tilt, the film stops at step 8 and asks "ทางไหนคือข้างล่าง?".
+2. *Wrong matches and the lens are fitted together.* Steps 6 and 7 are interleaved in `verify`: four rounds, each tighter
+   (radius 0.012, 0.006, 0.0025, 0.0015 of the diagonal; magnitude 4.5, 5.5, 6, 6), each refitting rotation, focal length and k1
+   (k1 only with 12 or more pairs), then a brightness check, then the odds. The film shows the drops and the odds in step 6 and the
+   lens refit in step 7, and the numbers in step 7 are the four rounds' RMS.
+3. *The search compares shapes, and usually the first hypothesis wins.* "Catalogue triangles fly past" shows the real catalogue
+   triangles that the winning picture triangle was compared with in the index (same shape key bucket, up to 24, traced in
+   `solve.js` as `hyp.box`): white ones had the same handedness, grey ones did not. Their key values are printed under them.
+   The film does not invent other candidates: in the demo only one hypothesis was ever checked.
+4. *There are corrections the list leaves out.* The catalogue is brought to the date of the shot (precession, nutation, annual
+   aberration: the NPB matrix and `starApparent`), diurnal aberration is applied with refraction, and after the zenith is found
+   polar motion (IERS x, y) and the local tilt of gravity (GGMplus ξ, η) are removed. Step 10 shows GMST, the equation of the
+   equinoxes and GAST; step 11 shows the polar motion and gravity-tilt shifts in metres. In the demo these are 11 m and 160 m.
+
+**D37. The film is drawn on a 2D canvas with a small 3D camera on the CPU, not WebGL.** Each frame is a few hundred points, lines and
+an 8 × 8 grid of textured triangles for the photo. This draws the same in every browser (headless Chromium included, so the
+videos are rendered by the same code), and the clock is deterministic (`seek(t)`), so a video is made frame by frame.
+"One continuous camera": every step has a camera key, and the move between keys is a whip (exponential in and out) over the first
+quarter of the step, then a slow drift while the idea holds. Impacts are a 0.35 s shake that decays, never a flash; reduced motion
+turns off the whip, the drift and the shake.
+
+**D38. Two styles for steps 3–5; the dome was chosen.** A "dome": the photo tips in 3D, rays fly out to a sky dome, the catalogue turns
+on the dome. B "chart": the same steps face-on, the sky as a flat chart in front of the lens. Both were rendered from the same solve
+(`star-nav-lab/videos/film-steps3-5-dome-vs-chart.mp4`, dome left, chart right). The dome won: it shows *why* a pixel is a direction
+(the ray leaves the lens at an angle), it keeps one camera through all twelve steps, and the chart's lock step, though tidy,
+looks like the picture is just moved around. To switch, set `localStorage['starnav.filmStyle'] = 'chart'`.
+
+**D39. What is enlarged, and by how much, always labelled with the real value.** The lens bend (×20, real k1 shown), the pixel errors
+(×40, real RMS counts down), refraction (×120, the real arcseconds and altitude of the lowest star), polar motion and the gravity
+tilt (shown as real metres). Every star, triangle, angle and number comes from the trace of that picture.

@@ -340,11 +340,14 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
       const sh = triShape(rays[t[0]], rays[t[1]], rays[t[2]]);
       if (!sh) continue;
       const iv = sh.order.map(o => t[o]);
+      const box = T ? [] : null;                       // trace: catalogue shapes this triangle was compared with
+      if (T) T.triTried = (T.triTried || 0) + 1;
       const b1 = Math.floor((sh.k1 - keyTol) * KEY_BINS), b2 = Math.floor((sh.k1 + keyTol) * KEY_BINS);
       const c1 = Math.floor((sh.k2 - keyTol) * KEY_BINS), c2 = Math.floor((sh.k2 + keyTol) * KEY_BINS);
       for (let bx = Math.max(0, b1); bx <= Math.min(KEY_BINS - 1, b2); bx++) for (let by = Math.max(0, c1); by <= Math.min(KEY_BINS - 1, c2); by++) {
         for (const ti of idx.buckets[bx * KEY_BINS + by]) {
           const ct = idx.tri[ti];
+          if (box && box.length < 24) box.push({ cat: ct.v.slice(), k: [ct.k1, ct.k2], hand: ct.hand === sh.hand, s3: ct.s3 });
           if (ct.hand !== sh.hand) continue;
           if (Math.abs(ct.k1 - sh.k1) > keyTol || Math.abs(ct.k2 - sh.k2) > keyTol) continue;
           const sc = sh.s3 / ct.s3;                     // angular scale error = focal length error
@@ -368,7 +371,7 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
           verified++;
           const res = verify(img, R, camH, idx, W, H, opts, hypotheses, falseAlarm);
           if (T && res) res.hyp = { img: iv.slice(), cat: ct.v.slice(), shapeImg: { k1: sh.k1, k2: sh.k2, s1: sh.s1, s2: sh.s2, s3: sh.s3 }, shapeCat: { k1: ct.k1, k2: ct.k2, s3: ct.s3 },
-            scale: sc, fGuess: f, f: camH.f, R0: R, hypotheses, verified, tested: T.recent.slice() };
+            scale: sc, fGuess: f, f: camH.f, R0: R, hypotheses, verified, tested: T.recent.slice(), box, triTried: T.triTried };
           if (res) {
             // A right answer explains most of the bright stars. One that
             // explains few is a poor fit that happened to pass: keep it, but

@@ -121,11 +121,13 @@ export class MapView {
     this.onTap = null; this.onMove = null;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
     this._raf = 0;
+    this.fixed = opts.size || null;   // {w, h}: an offscreen view (the film draws it), no resize watching
     this.resize();
     if (opts.interactive !== false) this._gestures();
-    new ResizeObserver(() => { this.resize(); this.draw(); }).observe(canvas);
+    if (!this.fixed) new ResizeObserver(() => { this.resize(); this.draw(); }).observe(canvas);
   }
   resize() {
+    if (this.fixed) { this.w = this.fixed.w; this.h = this.fixed.h; this.dpr = this.fixed.dpr || 1; this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr); return; }
     const r = this.cv.getBoundingClientRect();
     this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
     this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr);

@@ -27,7 +27,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   const V = ps.vtrace || {};
   T.solve = {
     fGuesses: ptrace.fGuesses, nImg: ptrace.nImg, nSearch: ptrace.nSearch, hypotheses: ps.hypotheses, verified: ps.verified,
-    hyp: h ? { img: h.img, cat: h.cat, shapeImg: h.shapeImg, shapeCat: h.shapeCat, scale: h.scale, fGuess: h.fGuess, f: h.f, R0: mat(h.R0), hypothesesAt: h.hypotheses } : null,
+    hyp: h ? { img: h.img, cat: h.cat, shapeImg: h.shapeImg, shapeCat: h.shapeCat, scale: h.scale, fGuess: h.fGuess, f: h.f, R0: mat(h.R0), hypothesesAt: h.hypotheses, box: h.box || [], triTried: h.triTried || null, keyTol: 0.012 } : null,
     tested: h ? h.tested.map(t => ({ img: t.img, cat: t.cat, k: t.k, ki: t.ki })) : [],
     stages: (V.stages || []).map(st => ({ magLim: st.magLim, radius: st.radius, n: st.pairs.length, pairs: st.pairs, rmsBefore: st.rmsBefore, rmsAfter: st.rmsAfter, f: st.f, k1: st.k1, R: mat(st.R) })),
     passes: V.passes || [], brightDrop: V.brightDrop || [],
@@ -35,7 +35,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
     f: ps.cam.f, k1: ps.cam.k1, cx: ps.cam.cx, cy: ps.cam.cy, rms: ps.rmsPx, R: mat(ps.R), Rapp: mat(A.mxm(ctx.npb, ps.R)),
     pairs: ps.pairs.map(p => ({ img: p.img, cat: p.cat, confirmed: !!p.confirmed, ambiguous: !!p.ambiguous, dx: r6(p.dx), dy: r6(p.dy) })),
   };
-  [...(h ? [...h.cat, ...h.tested.flatMap(t => t.cat)] : []), ...ps.pairs.map(p => p.cat), ...T.solve.brightDrop.map(p => p[1])].forEach(i => used.add(i));
+  [...(h ? [...h.cat, ...h.tested.flatMap(t => t.cat), ...(h.box || []).flatMap(b => b.cat)] : []), ...ps.pairs.map(p => p.cat), ...T.solve.brightDrop.map(p => p[1])].forEach(i => used.add(i));
   // catalogue stars around the field, for the "catalogue locks on" shot (J2000 directions)
   const ax = [ps.R[0][2], ps.R[1][2], ps.R[2][2]];
   const field = [];
