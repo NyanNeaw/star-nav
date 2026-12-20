@@ -275,7 +275,7 @@ function renderAnswer(a) {
     return `<div class="row2">${btns.join('')}</div>`;
   };
   if (a.kind === 'nostars' || a.kind === 'toofew') {
-    h = `${sim}<div class="warnbox"><b>${esc(a.kind === 'nostars' ? t('noStars') : t('tooFew', { n: a.detected }))}</b><span>${esc(a.kind === 'nostars' ? t('noStarsText') : t('tooFewText'))}</span></div>${buttons('again')}`;
+    h = `${sim}<div class="place small">${esc(a.kind === 'nostars' ? t('noStars') : t('tooFew', { n: a.detected }))}</div><div class="rel warn">${esc(a.kind === 'nostars' ? t('noStarsText') : t('tooFewText'))}</div>${buttons('again')}`;
   } else if (a.kind === 'notime') {
     h = `${sim}<div class="k">${esc(t('namedStars', { n: a.named.length }))}</div><div class="place small">${esc(t('noTimeTitle'))}</div>
       ${timeBox(t('timeMissing'), a.guessUtc, a.tzH)}`;
@@ -658,7 +658,7 @@ function drawHist(errs) {
 async function panelSaved(body) {
   let list = [];
   try { list = await store.listResults(); } catch (e) { list = []; }
-  if (!list.length) { body.innerHTML = `<p class="intro" style="margin-top:20px">${esc(t('savedNone'))}</p>`; return; }
+  if (!list.length) { body.innerHTML = `<div class="none">${icon('bookmark')}<p>${esc(t('savedNone'))}</p></div>`; return; }
   body.innerHTML = `<div class="list">${list.map(r => {
     const a = r.answer, d = a.lat != null ? describe(a.lat, a.lon, a.sigmaKm) : null;
     const title = d && d.name ? d.name : a.lat != null ? latlon(a.lat, a.lon, 3).join(', ') : t('noTiltTitle');
@@ -752,4 +752,5 @@ Promise.all([call('init'), loadPlaces('data/places_th.bin').catch(() => null)]).
 }).catch(fail);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe, saveCurrent, openSaved, store };
+window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe, saveCurrent, openSaved, store,
+  showSim: (rgba, w, h) => { const lum = new Float32Array(w * h); for (let i = 0, j = 0; i < lum.length; i++, j += 4) lum[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2]; setFrame(lumToCanvas(lum, w, h, [12, 200])); } };

@@ -590,7 +590,11 @@ export class Film {
     const cur = pre[n - 1], s = toS(cur.lat, cur.lon), r = cur.sigmaKm * pxkm;
     g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
     g.beginPath(); g.arc(s[0], s[1], Math.max(4, r), 0, 7); g.fill(); g.stroke();
-    if (mv) { g.fillStyle = 'rgba(8,9,11,.7)'; g.fillRect(8, this.h - 22, 160, 16); g.fillStyle = '#8a9098'; g.font = '10px Anuphan, sans-serif'; g.fillText('© OpenStreetMap contributors', 12, this.h - 14); }
+    if (mv) {   // bottom right: the play button holds the bottom left
+      g.font = '10px Anuphan, sans-serif'; const tx = '© OpenStreetMap contributors', tw = g.measureText(tx).width;
+      g.fillStyle = 'rgba(8,9,11,.7)'; g.fillRect(this.w - tw - 16, this.h - 20, tw + 8, 15);
+      g.fillStyle = '#8a9098'; g.textAlign = 'right'; g.fillText(tx, this.w - 12, this.h - 12); g.textAlign = 'left';
+    }
   }
 
   /* ---------------------------------------------------------- words over the picture */

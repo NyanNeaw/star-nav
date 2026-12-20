@@ -264,7 +264,7 @@ export class MapView {
   }
   _labels(vx0, vy0, vx1, vy1) {
     const P = this.places, g = this.g, S = this.style, z = this.zoom;
-    const maxType = z < 7 ? 0 : z < 9.5 ? 1 : z < 12.6 ? 2 : 3;
+    const maxType = Math.min(this.lite ? 1 : 3, z < 7 ? 0 : z < 9.5 ? 1 : z < 12.6 ? 2 : 3);   // a backdrop (the film) names towns only, so its words stay readable
     const cand = [];
     for (let i = 0; i < P.n; i++) {
       if (P.type[i] > maxType) continue;
