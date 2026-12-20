@@ -20,7 +20,7 @@ export function openMethod(trace, ctx = {}) {
       <button class="rb mclose" data-x aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('close')}</button>
       <div class="mhead"><div class="k">${esc(t('method'))}</div><h2>${esc(t('methodFor'))}</h2>
         ${trace.simulated ? `<span class="tag">${esc(t('simulatedLong'))}</span>` : ''}</div>
-      <button class="mpick" data-film>${icon('film')}<span><b>${esc(t('film'))}</b><small>${esc(t('filmSub'))}</small></span></button>
+      <button class="mpick main" data-film>${icon('film')}<span><b>${esc(t('film'))}</b><small>${esc(t('filmSub'))}</small></span></button>
       <button class="mpick" data-steps ${ctx.stepsReady === false ? 'hidden' : ''}>${icon('steps')}<span><b>${esc(t('steps'))}</b><small>${esc(t('stepsSub'))}</small></span></button>
     </div>`;
   const close = () => { stop(); root.className = 'method'; root.innerHTML = ''; ctx.onClose && ctx.onClose(); };

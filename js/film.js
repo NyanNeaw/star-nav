@@ -187,7 +187,7 @@ export class Film {
     if (imp != null && !this.calm) { const dt = (p - imp) * (b - a); if (dt > 0 && dt < 0.35) { const k = Math.exp(-dt / 0.07) * 7; this.shx = k * Math.sin(dt * 90); this.shy = k * Math.cos(dt * 70); } }
     this._view(this._camAt(i, p));
     this['s_' + this.ids[i]](g, p, this.steps[i] || {});
-    this._overlay(g, i, p);
+    if (!this.bare) this._overlay(g, i, p);
   }
   _impact(id) { return { triangles: 0.62, lock: 0.58, land: 0.42, odds: 0.78 }[id] ?? null; }
 

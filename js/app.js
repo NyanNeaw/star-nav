@@ -456,7 +456,7 @@ let methodMod = null, mapMod = null;
 async function openMethod() {
   if (!app.trace) return;
   methodMod = methodMod || await import('./method.js');
-  methodMod.openMethod(app.trace, { frame: app.frame, places: app.places, stepsReady: false, onClose: () => {} });
+  methodMod.openMethod(app.trace, { frame: app.frame, places: app.places, onClose: () => {} });
 }
 async function openMap() {
   mapMod = mapMod || await import('./mapscreen.js');
