@@ -1,9 +1,11 @@
 /* The "By hand" page: every step of the calculator method, the number to
    write down, and a box to type your own and check it. */
-import { twoStar, polarisPlusStar, destination } from './hand.js';
+import { twoStar, polarisPlusStar, destination, circlesOf } from './hand.js';
+import { mountGlobe } from './cop.js';
 import { t, getLang } from './i18n.js';
 import { esc, icon } from './ui.js';
 import { geodesicKm, D2R } from './astro.js';
+import { diagram, playOnView } from './handdiagrams.js';
 
 const NAMES = {
   jd0: ['วันจูเลียนตอน 0 นาฬิกา UT', 'Julian Date at 0h UT'], n: ['จำนวนวันจาก J2000', 'Days from J2000'],
@@ -43,12 +45,13 @@ function givenBlock(inp, method) {
     ['DUT1', `${inp.dut1.toFixed(2)} s`], ['P, T', `${inp.P} hPa, ${inp.T} °C`],
   ];
   const stars = method === 'polaris' ? inp.polaris.stars : inp.stars;
-  stars.forEach((s, k) => rows.push([`${k + 1}. ${esc(s.name)}`, `α′ ${s.alphaP.toFixed(4)}°, δ ${s.delta.toFixed(4)}°, h′ ${s.hApp.toFixed(4)}°${method === 'polaris' && k === 1 ? (s.east ? (getLang() === 'th' ? ' · อยู่ทางตะวันออก' : ' · in the east') : (getLang() === 'th' ? ' · อยู่ทางตะวันตก' : ' · in the west')) : ''}`]));
+  stars.forEach((s, k) => rows.push([`${k + 1}. ${esc(s.name)}`, `α′ ${s.alphaP.toFixed(4)}°<br>δ ${s.delta.toFixed(4)}°<br>h′ ${s.hApp.toFixed(4)}°${method === 'polaris' && k === 1 ? (s.east ? (getLang() === 'th' ? '<br>อยู่ทางตะวันออก' : '<br>in the east') : (getLang() === 'th' ? '<br>อยู่ทางตะวันตก' : '<br>in the west')) : ''}`]));
   if (method === 'two') rows.push(['c', inp.leftOf ? (getLang() === 'th' ? 'บวก: ดาว 2 อยู่ทางซ้ายเมื่อหันหน้าหาดาว 1' : '+ : star 2 is on your left facing star 1') : (getLang() === 'th' ? 'ลบ: ดาว 2 อยู่ทางขวาเมื่อหันหน้าหาดาว 1' : '− : star 2 is on your right facing star 1')]);
   return `<div class="given"><div class="dt">${t('handGiven')}</div>${rows.map(r => `<div class="kv"><span>${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>`;
 }
 
-function stepList(steps) {
+function stepList(steps, inp) {
+  const V = Object.fromEntries(steps.map(s => [s.id, s.value]));
   return steps.map((s, i) => `
     <li class="step" style="--i:${i}">
       <div class="sn mono">${i + 1}</div>
@@ -56,6 +59,7 @@ function stepList(steps) {
         <div class="sname">${esc(nameOf(s.id))}</div>
         <div class="sf mono">${esc(s.formula)}</div>
       </div>
+      <div class="sd">${diagram(s, V, inp || {})}</div>
       <div class="sv">
         <b class="mono">${fmt(s.value, s.dp)}</b>
         <input class="chk mono" inputmode="decimal" aria-label="${t('handCheck')}" placeholder="${t('handCheck')}" data-v="${s.value}" data-dp="${s.dp ?? 6}">
@@ -74,7 +78,15 @@ export function renderHand(root, inp, method, dest) {
     const km = geodesicKm(res.lat * D2R, res.lon * D2R, inp.app.lat * D2R, inp.app.lon * D2R);
     answer = `<div class="handans"><span>${t('handAnswer')}</span><b class="mono">${res.lat.toFixed(4)}°, ${res.lon.toFixed(4)}°</b><em>${t('handVsApp', { d: km < 1 ? Math.round(km * 1000) + (getLang() === 'th' ? ' ม.' : ' m') : km.toFixed(2) + ' ' + t('km') })}</em></div>`;
   } else answer = `<div class="handans"><span>${t('distance')}</span><b class="mono">${res.km.toFixed(1)} ${t('km')} · ${res.bearing.toFixed(1)}°</b></div>`;
-  root.innerHTML = (method !== 'dest' ? givenBlock(inp, method) : '') + `<ol class="steps">${stepList(res.steps)}</ol>` + answer;
+  root.innerHTML = (method !== 'dest' ? givenBlock(inp, method) : '') + `<ol class="steps">${stepList(res.steps, method === 'polaris' ? { ...inp, stars: inp.polaris.stars } : inp)}</ol>` + answer;
+  // the end: the circles of position on a globe
+  const gb = document.createElement('div'); gb.className = 'copbox'; root.append(gb);
+  if (method === 'dest') mountGlobe(gb, { route: { from: inp.app, to: dest || { lat: 13.7563, lon: 100.5018 } }, routeKm: res.km });
+  else {
+    const c = circlesOf(inp, method === 'polaris' ? inp.polaris.stars : inp.stars);
+    mountGlobe(gb, { circles: c.circles, fix: { lat: res.lat, lon: res.lon }, note: t(method === 'polaris' ? 'copNotePolaris' : 'copNoteTwo') });
+  }
+  playOnView(root);
   root.querySelectorAll('.chk').forEach(el => el.addEventListener('input', () => {
     const want = +el.dataset.v, dp = +el.dataset.dp, got = parseFloat(el.value);
     el.classList.remove('ok', 'off');

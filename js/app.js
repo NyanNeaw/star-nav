@@ -7,6 +7,8 @@ import { readExif, upFromAppleAccel, orientUp } from './exif.js';
 import { Sky, topEdgeAltitude } from './camera.js';
 import { upFromOrientation, axisAltitude } from './locate.js';
 import { renderHand } from './handview.js';
+import { circlesOf } from './hand.js';
+import { mountGlobe } from './cop.js';
 import { loadPlaces, nearestPlace, gc } from './map.js';
 import * as store from './store.js';
 import * as compass from './compass.js';
@@ -309,6 +311,7 @@ function renderAnswer(a) {
       ${one ? `<button class="advice" id="aMore"><div class="pips">${['pipN', 'pipE', 'pipS', 'pipW'].map((q, i) => `<em class="${app.dirs[i] ? 'on' : ''}">${t(q)}</em>`).join('')}</div><span>${esc(t('errOneShot', { d: dist(a.sigmaKm), n: app.dirs.filter(x => !x).length || 1 }))}</span></button>` : ''}
       ${a.kind === 'photo' && !a.turned ? `<div class="advice"><span>${esc(t('errOnePhoto', { d: dist(a.sigmaKm) }))}</span></div>` : ''}
       ${a.mirror ? `<div class="advice"><span>${esc(t('mirror', { p: a.mirror }))}</span></div>` : ''}
+      ${a.kind === 'angles' && a.cop ? `<h3 class="sub">${esc(t('copTitle'))}</h3><div class="copbox" id="ansGlobe"></div>` : ''}
       ${buttons('map')}`;
   }
   // details
@@ -321,6 +324,7 @@ function renderAnswer(a) {
     <div class="actions">${a.lat != null && !a.simulated ? `<button class="btn small quiet" id="aSave">${icon('bookmark')}${esc(t('save'))}</button>` : ''}
     <button class="btn small quiet" id="aNew">${icon('redo')}${esc(t('newSession'))}</button></div>`;
   head.innerHTML = h; body.innerHTML = b;
+  if ($('ansGlobe')) { const c = circlesOf(a.cop); mountGlobe($('ansGlobe'), { circles: c.circles, fix: { lat: a.lat, lon: a.lon }, sigmaKm: a.sigmaKm, note: t('copNoteAngles') }); }
   wireAnswer();
   setScreen('answer');
   sheet.show(0);
@@ -583,10 +587,10 @@ function panelAngles(body) {
       if (res.polaris) { closePanel(); renderAnswer({ ...base, kind: 'polaris', polaris: res.polaris }); return; }
       if (!res.best) { toast(t('anglesNeed')); return; }
       const m = res.others[0];
-      app.trace = null; app.anglesTable = res.table;
+      app.trace = null; app.anglesTable = res.table; app.anglesInp = { utcMs, dut1: res.dut1, P: S.P, T: S.T, stars: res.table };
       closePanel();
       renderAnswer({ ...base, kind: 'angles', lat: res.best.lat, lon: res.best.lon, sigmaKm: Math.max(0.05, Math.hypot(res.best.sigmaNkm || 0, res.best.sigmaEkm || 0) / Math.SQRT2),
-        turned: true, mirror: m ? `${m.lat.toFixed(3)}°, ${m.lon.toFixed(3)}°` : '', named: res.table.map(r => r.name), dov: undefined });
+        turned: true, cop: app.anglesInp, mirror: m ? `${m.lat.toFixed(3)}°, ${m.lon.toFixed(3)}°` : '', named: res.table.map(r => r.name), dov: undefined });
       if (res.hand) { app.hand = res.hand; app.handExample = false; }
     } catch (e) { fail(e); }
   };
@@ -748,4 +752,4 @@ Promise.all([call('init'), loadPlaces('data/places_th.bin').catch(() => null)]).
 }).catch(fail);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe };
+window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe, saveCurrent, openSaved, store };

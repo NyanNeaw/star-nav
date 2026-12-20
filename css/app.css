@@ -166,7 +166,7 @@ input[type=range] { width: 100%; accent-color: var(--acc); height: 30px; }
 /* hand */
 .given { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 16px; }
 .given .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 4px 0; }
-.given .kv span { color: var(--dim); } .given .kv b { font: 400 13px var(--mono); text-align: right; }
+.given .kv span { color: var(--dim); white-space: nowrap; } .given .kv b { font: 400 13px var(--mono); text-align: right; line-height: 1.6; }
 .steps { list-style: none; padding: 0; }
 .step { display: grid; grid-template-columns: 28px 1fr; gap: 4px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .step .sn { font: 500 13px var(--mono); color: var(--faint); padding-top: 3px; }
@@ -174,8 +174,10 @@ input[type=range] { width: 100%; accent-color: var(--acc); height: 30px; }
 .step .sf { font: 400 12.5px var(--mono); color: var(--dim); word-break: break-word; }
 .step .sv { grid-column: 2; display: flex; gap: 8px; align-items: center; }
 .step .sv b { font: 500 16px var(--mono); flex: 1; }
-.step .chk { width: 130px; height: 38px; font-size: 14px; }
-.chk.ok { border-color: #8fd18f; } .chk.off { border-color: var(--bad); }
+.step .chk { width: 124px; height: 38px; font-size: 14px; border-radius: 10px; background: var(--chip); border: 1px solid var(--line); color: var(--ink); padding: 0 10px; outline: none; }
+.step .chk::placeholder { color: var(--faint); }
+.step .chk:focus { border-color: var(--dim); }
+.step .chk.ok, .step .chk.ok:focus { border-color: #8fd18f; } .step .chk.off, .step .chk.off:focus { border-color: var(--bad); }
 .handans { margin-top: 18px; padding: 14px; border-radius: 16px; background: var(--chip); }
 .handans span { color: var(--dim); font-size: 14px; display: block; } .handans b { font: 500 20px var(--mono); display: block; } .handans em { font-style: normal; color: var(--dim); font-size: 14px; }
 
@@ -310,3 +312,28 @@ body[data-cam=off][data-screen=sky] #shutter, body[data-cam=off][data-screen=sky
 #mapRead { gap: 8px; padding: 8px 12px; }
 #mapRead b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #mapRead .mono { flex: none; }
+
+/* ---------------------------------------------------------------- circles of position, hand diagrams */
+.copbox { margin: 14px 0 6px; }
+.copcv { width: 100%; display: block; border-radius: 16px; background: var(--bg); cursor: pointer; }
+.coplegend { margin-top: 10px; display: grid; gap: 8px; }
+.coplegend .cl { display: grid; grid-template-columns: 30px 1fr; gap: 8px; font-size: 13.5px; line-height: 1.5; color: var(--dim); }
+.coplegend .cl b { color: var(--ink); font-weight: 600; }
+.coplegend .cl svg { width: 28px; height: 8px; margin-top: 7px; stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.coplegend .mono { font-family: var(--mono); font-size: 12.5px; color: var(--ink); }
+.coplegend .mono.dim { color: var(--dim); }
+.copnote { font-size: 13.5px; color: var(--dim); margin-top: 2px; }
+.step { grid-template-columns: 28px 1fr 92px; }
+.step .sd { grid-column: 3; grid-row: 1; }
+.step .sv { grid-column: 2 / 4; }
+svg.dg { width: 92px; height: 64px; display: block; overflow: visible; }
+svg.dg .dr { fill: none; stroke-width: 1.3; stroke-dasharray: 1; stroke-dashoffset: 1; }
+svg.dg.play .dr { animation: dgdraw .5s var(--soft) forwards; animation-delay: calc(var(--d) * 1s); }
+@keyframes dgdraw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { svg.dg .dr { stroke-dashoffset: 0; } }
+svg.dg .ink { stroke: var(--ink); } svg.dg .dim { stroke: var(--dim); } svg.dg .faint { stroke: var(--line2); }
+svg.dg .acc { stroke: var(--acc); } svg.dg .thick { stroke-width: 2.4; } svg.dg .dash { stroke-dasharray: .06 .04; }
+svg.dg.play .dash { animation: none; stroke-dashoffset: 0; }
+svg.dg .pt { fill: var(--ink); stroke: none; } svg.dg .pt.faint { fill: var(--line2); }
+svg.dg text { font: 500 9.5px var(--mono); fill: var(--dim); } svg.dg text.num { fill: var(--ink); font-size: 10px; } svg.dg text.sm { font-size: 8.5px; }
+body:not([data-screen=sky]) #empty { visibility: hidden; }

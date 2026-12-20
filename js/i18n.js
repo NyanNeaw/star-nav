@@ -31,7 +31,7 @@ const S = {
     back: 'กลับ', northUp: 'ทิศเหนืออยู่ด้านบน', compassOn: 'หมุนตามเข็มทิศ', youAreHere: 'คุณอยู่ในวงนี้',
     tapMap: 'แตะแผนที่เพื่อปักหมุด', pinAway: '{d}', pinDir: '{b}° {dir}', alreadyThere: 'คุณอาจอยู่ที่นั่นแล้ว',
     compassFix: 'เข็มทิศแก้ด้วยดาวแล้ว', compassRaw: 'เข็มทิศของเครื่อง', compassNone: 'ไม่มีเข็มทิศ: ทิศเหนืออยู่ด้านบน', osm: '© OpenStreetMap contributors',
-    noMap: 'ยังไม่มีตำแหน่ง', noMapText: 'ถ่ายฟ้าก่อน แล้วจะเห็นตัวเองบนแผนที่', mapLoading: 'กำลังโหลดแผนที่', mapFailed: 'เปิดแผนที่ไม่ได้ ลองโหลดหน้าใหม่ตอนมีเน็ตหนึ่งครั้ง', nearPlace: 'ห่าง {n} {d}', within: 'ในวง', removePin: 'เอาหมุดออก', nShort: 'น. ขึ้น', compassAsk: 'เปิดเข็มทิศ',
+    noMap: 'ยังไม่มีตำแหน่ง', noMapText: 'ถ่ายฟ้าก่อน แล้วจะเห็นตัวเองบนแผนที่', mapLoading: 'กำลังโหลดแผนที่', copNoteTwo: 'สองวงตัดกันสองจุด เครื่องหมายของ c เลือกจุดที่เป็นคุณ แตะลูกโลกเพื่อดูอีกครั้ง', copNotePolaris: 'วงของดาวเหนือแทบเป็นเส้นละติจูด ดาวดวงที่สองบอกลองจิจูด แตะลูกโลกเพื่อดูอีกครั้ง', copNoteAngles: 'คุณอยู่บนทุกวงพร้อมกัน จุดที่ทุกวงผ่านคือคำตอบ แตะลูกโลกเพื่อดูอีกครั้ง', copTitle: 'วงตำแหน่งบนลูกโลก', mapFailed: 'เปิดแผนที่ไม่ได้ ลองโหลดหน้าใหม่ตอนมีเน็ตหนึ่งครั้ง', nearPlace: 'ห่าง {n} {d}', within: 'ในวง', removePin: 'เอาหมุดออก', nShort: 'น. ขึ้น', compassAsk: 'เปิดเข็มทิศ',
     // tools
     toolsTitle: 'เครื่องมือ', tPhoto: 'เปิดรูปที่ถ่ายไว้', tPhotoSub: 'รูปจากแอปกล้อง ใช้เลนส์ 1×',
     tAngles: 'ใส่มุมดาวเอง', tAnglesSub: 'วัดมุมเงยของดาว 2 ดวงขึ้นไป', tHand: 'คิดด้วยมือ', tHandSub: 'ทุกขั้นด้วยเครื่องคิดเลขวิทยาศาสตร์',
@@ -96,7 +96,7 @@ const S = {
     back: 'Back', northUp: 'North is up', compassOn: 'Turning with the compass', youAreHere: 'You are in this circle',
     tapMap: 'Tap the map to drop a pin', pinAway: '{d}', pinDir: '{b}° {dir}', alreadyThere: 'You may already be there',
     compassFix: 'Compass corrected by the stars', compassRaw: 'Phone compass', compassNone: 'No compass: north is up', osm: '© OpenStreetMap contributors',
-    noMap: 'No position yet', noMapText: 'Shoot the sky first, then you’ll see yourself on the map', mapLoading: 'Loading the map', mapFailed: 'The map didn’t open. Reload once while online', nearPlace: '{d} from {n}', within: 'within', removePin: 'Remove the pin', nShort: 'N up', compassAsk: 'Use the compass',
+    noMap: 'No position yet', noMapText: 'Shoot the sky first, then you’ll see yourself on the map', mapLoading: 'Loading the map', copNoteTwo: 'Two circles cross at two points. The sign of c picks the one that is you. Tap the globe to replay', copNotePolaris: 'Polaris’s circle is almost a line of latitude; the second star gives the longitude. Tap the globe to replay', copNoteAngles: 'You are on every circle at once: where they all pass is the answer. Tap the globe to replay', copTitle: 'Circles of position on the globe', mapFailed: 'The map didn’t open. Reload once while online', nearPlace: '{d} from {n}', within: 'within', removePin: 'Remove the pin', nShort: 'N up', compassAsk: 'Use the compass',
     toolsTitle: 'Tools', tPhoto: 'Open a photo', tPhotoSub: 'From the Camera app, 1× lens',
     tAngles: 'Type star angles', tAnglesSub: 'Altitudes of 2 or more stars', tHand: 'By hand', tHandSub: 'Every step on a scientific calculator',
     tSim: 'Simulated accuracy', tSimSub: 'Change the errors and see the result', tSaved: 'Saved results', tSavedSub: 'Open them again, offline',

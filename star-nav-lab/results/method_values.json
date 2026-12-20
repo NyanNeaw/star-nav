@@ -1,0 +1,2704 @@
+{
+ "checksSolver": 209,
+ "failedSolver": [],
+ "rowsOnScreen": 101,
+ "failedScreen": [],
+ "filmNumbers": 12,
+ "failedFilm": [],
+ "noTiltEndsAsk": true,
+ "errors": [],
+ "solver": [
+  {
+   "case": "demo shot 1/4",
+   "step": "light",
+   "what": "w×h",
+   "shown": "1134 × 1512",
+   "want": "1134 × 1512",
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "light",
+   "what": "f vs solver field of view",
+   "shown": 1300.4675675785984,
+   "want": 1300.4675675785984,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "detect",
+   "what": "stars found",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "detect",
+   "what": "stars found (detector run again)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "detect",
+   "what": "sky level = median of the grid",
+   "shown": 9.109999656677246,
+   "want": 9.1,
+   "tol": 0.051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "detect",
+   "what": "noise = median of the grid",
+   "shown": 2.223900079727173,
+   "want": 2.22,
+   "tol": 0.0051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "detect",
+   "what": "brightest centre",
+   "shown": "260.992, 991.706",
+   "want": "260.992, 991.706",
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "rays",
+   "what": "field of view from guessed f",
+   "shown": 73.9048642837947,
+   "want": 73.9048642837947,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "rays",
+   "what": "guess is in the list",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "triangles",
+   "what": "s1/s3 picture",
+   "shown": 0.26760651977545236,
+   "want": 0.26760651977546557,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "triangles",
+   "what": "s1/s3 catalogue",
+   "shown": 0.26619707612655635,
+   "want": 0.2661970761265739,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "triangles",
+   "what": "s2/s3 picture",
+   "shown": 0.87473979363908,
+   "want": 0.8747397936390806,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "triangles",
+   "what": "s2/s3 catalogue",
+   "shown": 0.8764489047349174,
+   "want": 0.876448904734919,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "triangles",
+   "what": "shapes agree within the key tolerance",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "lock",
+   "what": "centre RA vs solver",
+   "shown": 84.9978755888294,
+   "want": 84.9978755888294,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "lock",
+   "what": "centre Dec vs solver",
+   "shown": -12.726829545177143,
+   "want": -12.726829545177143,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "odds",
+   "what": "matched k vs solver matches",
+   "shown": 22,
+   "want": 22,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "odds",
+   "what": "log10 (P × shapes tried) vs solver odds",
+   "shown": -58.28587933107082,
+   "want": -58.28587933107082,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "odds",
+   "what": "log10 P + log10 shapes tried = − solver odds",
+   "shown": -58.28587933107082,
+   "want": -58.28587933107082,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "odds",
+   "what": "log10 P recomputed from n, k, p",
+   "shown": -59.56463293202364,
+   "want": -59.56463293202365,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "distort",
+   "what": "final RMS vs solver",
+   "shown": 0.2341739814447623,
+   "want": 0.2341739814447623,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "distort",
+   "what": "f vs solver field of view",
+   "shown": 1300.4675675785984,
+   "want": 1300.4675675785984,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "DUT1",
+   "shown": 0.07250208333333319,
+   "want": 0.07250208333333319,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "DUT1 vs solver",
+   "shown": 0.07250208333333319,
+   "want": 0.07250208333333319,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "GMST",
+   "shown": 332.55570389789494,
+   "want": 332.55570389789494,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "equation of the equinoxes (″)",
+   "shown": 5.832241088031532,
+   "want": 5.832241088031532,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "GAST",
+   "shown": 332.5573239648639,
+   "want": 332.5573239648639,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "earth",
+   "what": "UTC",
+   "shown": "2026-01-15 14:30:00",
+   "want": "2026-01-15 14:30:00",
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "gravity",
+   "what": "camera altitude vs solver",
+   "shown": 57.461859290435186,
+   "want": 57.461859290435186,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "gravity",
+   "what": "camera azimuth vs solver",
+   "shown": 159.26724906385743,
+   "want": 159.26724906385743,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "refract",
+   "what": "refraction of Aludra at 30.5° (″)",
+   "shown": 92.98635444400144,
+   "want": 92.98635439257173,
+   "tol": 4.699317719628587,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "refract",
+   "what": "passes",
+   "shown": 6,
+   "want": 6,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "zenith Dec = latitude",
+   "shown": 17.86346884824174,
+   "want": 17.86346884824174,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "α − GAST",
+   "shown": 101.18525369183914,
+   "want": 101.18525369183908,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "polar motion x (″)",
+   "shown": 0.09740708333332734,
+   "want": 0.09740708333332734,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "polar motion y (″)",
+   "shown": 0.34170208333333585,
+   "want": 0.34170208333333585,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) latitude vs solver",
+   "shown": 17.863567211213482,
+   "want": 17.863567211213482,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) longitude vs solver",
+   "shown": 101.18525107119407,
+   "want": 101.18525107119407,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "this shot latitude (geodetic)",
+   "shown": 17.863571818474707,
+   "want": 17.863571818474707,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "this shot longitude (geodetic)",
+   "shown": 101.18675766222137,
+   "want": 101.18675766222137,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "ξ (″)",
+   "shown": -0.01658614041459853,
+   "want": -0.01658614041459853,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "land",
+   "what": "η (″)",
+   "shown": -5.1622478930007105,
+   "want": -5.1622478930007105,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "shots",
+   "what": "± after 1 shot(s) vs solver",
+   "shown": 111,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "shots",
+   "what": "answer latitude vs solver",
+   "shown": 17.863571818474707,
+   "want": 17.863571818474707,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 1/4",
+   "step": "shots",
+   "what": "answer longitude vs solver",
+   "shown": 101.18675766222137,
+   "want": 101.18675766222137,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "light",
+   "what": "w×h",
+   "shown": "1134 × 1512",
+   "want": "1134 × 1512",
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "light",
+   "what": "f vs solver field of view",
+   "shown": 1300.0519835735222,
+   "want": 1300.0519835735224,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "detect",
+   "what": "stars found",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "detect",
+   "what": "stars found (detector run again)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "detect",
+   "what": "sky level = median of the grid",
+   "shown": 9.109999656677246,
+   "want": 9.1,
+   "tol": 0.051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "detect",
+   "what": "noise = median of the grid",
+   "shown": 2.0904672145843506,
+   "want": 2.09,
+   "tol": 0.0051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "detect",
+   "what": "brightest centre",
+   "shown": "1100.799, 764.361",
+   "want": "1100.799, 764.361",
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "rays",
+   "what": "field of view from guessed f",
+   "shown": 73.9048642837947,
+   "want": 73.9048642837947,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "rays",
+   "what": "guess is in the list",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "triangles",
+   "what": "s1/s3 picture",
+   "shown": 0.1371065158209126,
+   "want": 0.1371065158209122,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "triangles",
+   "what": "s1/s3 catalogue",
+   "shown": 0.136333553660666,
+   "want": 0.136333553660671,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "triangles",
+   "what": "s2/s3 picture",
+   "shown": 0.8674439991252421,
+   "want": 0.8674439991252423,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "triangles",
+   "what": "s2/s3 catalogue",
+   "shown": 0.8684610307134982,
+   "want": 0.8684610307134983,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "triangles",
+   "what": "shapes agree within the key tolerance",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "lock",
+   "what": "centre RA vs solver",
+   "shown": 41.90637465089921,
+   "want": 41.90637465089921,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "lock",
+   "what": "centre Dec vs solver",
+   "shown": 3.37993026267418,
+   "want": 3.37993026267418,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "odds",
+   "what": "matched k vs solver matches",
+   "shown": 85,
+   "want": 85,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "odds",
+   "what": "log10 (P × shapes tried) vs solver odds",
+   "shown": -251.81208247611843,
+   "want": -251.81208247611843,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "odds",
+   "what": "log10 P + log10 shapes tried = − solver odds",
+   "shown": -251.81208247611843,
+   "want": -251.81208247611843,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "odds",
+   "what": "log10 P recomputed from n, k, p",
+   "shown": -251.81208247611843,
+   "want": -251.8120824761185,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "distort",
+   "what": "final RMS vs solver",
+   "shown": 0.27912550939392494,
+   "want": 0.27912550939392494,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "distort",
+   "what": "f vs solver field of view",
+   "shown": 1300.0519835735222,
+   "want": 1300.0519835735224,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "DUT1",
+   "shown": 0.07250251736110869,
+   "want": 0.07250251736110869,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "DUT1 vs solver",
+   "shown": 0.07250251736110869,
+   "want": 0.07250251736110869,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "GMST",
+   "shown": 332.86905947589304,
+   "want": 332.86905947589304,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "equation of the equinoxes (″)",
+   "shown": 5.83234421763841,
+   "want": 5.83234421763841,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "GAST",
+   "shown": 332.8706795715091,
+   "want": 332.8706795715091,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "earth",
+   "what": "UTC",
+   "shown": "2026-01-15 14:31:15",
+   "want": "2026-01-15 14:31:15",
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "gravity",
+   "what": "camera altitude vs solver",
+   "shown": 54.428199277606375,
+   "want": 54.428199277606375,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "gravity",
+   "what": "camera azimuth vs solver",
+   "shown": 249.71589804028633,
+   "want": 249.71589804028633,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "refract",
+   "what": "refraction of Eta Cet at 26.6° (″)",
+   "shown": 108.96439572683677,
+   "want": 108.96439567852276,
+   "tol": 5.498219783926138,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "refract",
+   "what": "passes",
+   "shown": 6,
+   "want": 6,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "zenith Dec = latitude",
+   "shown": 17.965167936746596,
+   "want": 17.965167936746596,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "α − GAST",
+   "shown": 102.18339918235478,
+   "want": 102.18339918235478,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "polar motion x (″)",
+   "shown": 0.09740605902778186,
+   "want": 0.09740605902778186,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "polar motion y (″)",
+   "shown": 0.34170251736110935,
+   "want": 0.34170251736110935,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) latitude vs solver",
+   "shown": 17.965266426498992,
+   "want": 17.965266426498992,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) longitude vs solver",
+   "shown": 102.18339710186478,
+   "want": 102.18339710186478,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "this shot latitude (geodetic)",
+   "shown": 17.965043414899938,
+   "want": 17.965043414899938,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "this shot longitude (geodetic)",
+   "shown": 102.1834527015653,
+   "want": 102.1834527015653,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "ξ (″)",
+   "shown": 0.8028417565944149,
+   "want": 0.8028417565944149,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "land",
+   "what": "η (″)",
+   "shown": -0.1903999078570979,
+   "want": -0.1903999078570979,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "shots",
+   "what": "± after 1 shot(s) vs solver",
+   "shown": 111,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "shots",
+   "what": "± after 2 shot(s) vs solver",
+   "shown": 7.884203718620015,
+   "want": 7.884203718620015,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "shots",
+   "what": "answer latitude vs solver",
+   "shown": 17.473445435017116,
+   "want": 17.473445435017116,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 2/4",
+   "step": "shots",
+   "what": "answer longitude vs solver",
+   "shown": 101.7344532571204,
+   "want": 101.7344532571204,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "light",
+   "what": "w×h",
+   "shown": "1134 × 1512",
+   "want": "1134 × 1512",
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "light",
+   "what": "f vs solver field of view",
+   "shown": 1299.9768118140148,
+   "want": 1299.9768118140148,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "detect",
+   "what": "stars found",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "detect",
+   "what": "stars found (detector run again)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "detect",
+   "what": "sky level = median of the grid",
+   "shown": 9.109999656677246,
+   "want": 9.1,
+   "tol": 0.051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "detect",
+   "what": "noise = median of the grid",
+   "shown": 2.223900079727173,
+   "want": 2.22,
+   "tol": 0.0051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "detect",
+   "what": "brightest centre",
+   "shown": "858.071, 476.331",
+   "want": "858.071, 476.331",
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "rays",
+   "what": "field of view from guessed f",
+   "shown": 73.9048642837947,
+   "want": 73.9048642837947,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "rays",
+   "what": "guess is in the list",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "triangles",
+   "what": "s1/s3 picture",
+   "shown": 0.2869746111166575,
+   "want": 0.2869746111166587,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "triangles",
+   "what": "s1/s3 catalogue",
+   "shown": 0.28692819998724206,
+   "want": 0.2869281999872414,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "triangles",
+   "what": "s2/s3 picture",
+   "shown": 0.723273603684424,
+   "want": 0.7232736036844234,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "triangles",
+   "what": "s2/s3 catalogue",
+   "shown": 0.7230753541537209,
+   "want": 0.7230753541537216,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "triangles",
+   "what": "shapes agree within the key tolerance",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "lock",
+   "what": "centre RA vs solver",
+   "shown": 54.87106140810422,
+   "want": 54.87106140810422,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "lock",
+   "what": "centre Dec vs solver",
+   "shown": 52.06170866270157,
+   "want": 52.06170866270157,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "odds",
+   "what": "matched k vs solver matches",
+   "shown": 74,
+   "want": 74,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "odds",
+   "what": "log10 (P × shapes tried) vs solver odds",
+   "shown": -213.1775615122215,
+   "want": -213.1775615122215,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "odds",
+   "what": "log10 P + log10 shapes tried = − solver odds",
+   "shown": -213.1775615122215,
+   "want": -213.1775615122215,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "odds",
+   "what": "log10 P recomputed from n, k, p",
+   "shown": -213.65468276694116,
+   "want": -213.6546827669412,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "distort",
+   "what": "final RMS vs solver",
+   "shown": 0.2552004806231378,
+   "want": 0.2552004806231378,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "distort",
+   "what": "f vs solver field of view",
+   "shown": 1299.9768118140148,
+   "want": 1299.9768118140148,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "DUT1",
+   "shown": 0.07250295138889129,
+   "want": 0.07250295138889129,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "DUT1 vs solver",
+   "shown": 0.07250295138889129,
+   "want": 0.07250295138889129,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "GMST",
+   "shown": 333.18241522198883,
+   "want": 333.18241522198883,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "equation of the equinoxes (″)",
+   "shown": 5.832447357703004,
+   "want": 5.832447357703004,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "GAST",
+   "shown": 333.18403534625486,
+   "want": 333.18403534625486,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "earth",
+   "what": "UTC",
+   "shown": "2026-01-15 14:32:30",
+   "want": "2026-01-15 14:32:30",
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "gravity",
+   "what": "camera altitude vs solver",
+   "shown": 51.45524129283734,
+   "want": 51.45524129283734,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "gravity",
+   "what": "camera azimuth vs solver",
+   "shown": 339.75451778878175,
+   "want": 339.75451778878175,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "refract",
+   "what": "refraction of Fulu at 27.9° (″)",
+   "shown": 103.35670037994754,
+   "want": 103.35670049130411,
+   "tol": 5.217835024565206,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "refract",
+   "what": "passes",
+   "shown": 6,
+   "want": 6,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "zenith Dec = latitude",
+   "shown": 17.081178237256296,
+   "want": 17.081178237256296,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "α − GAST",
+   "shown": 102.23362414043547,
+   "want": 102.2336241404355,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "polar motion x (″)",
+   "shown": 0.09740503472221894,
+   "want": 0.09740503472221894,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "polar motion y (″)",
+   "shown": 0.3417029513888903,
+   "want": 0.3417029513888903,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) latitude vs solver",
+   "shown": 17.08127673265289,
+   "want": 17.08127673265289,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) longitude vs solver",
+   "shown": 102.23362219543539,
+   "want": 102.23362219543539,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "this shot latitude (geodetic)",
+   "shown": 17.081247050515614,
+   "want": 17.081247050515614,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "this shot longitude (geodetic)",
+   "shown": 102.23462770928187,
+   "want": 102.23462770928187,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "ξ (″)",
+   "shown": 0.10685569419014274,
+   "want": 0.10685569419014274,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "land",
+   "what": "η (″)",
+   "shown": -3.460174835457525,
+   "want": -3.460174835457525,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "shots",
+   "what": "± after 1 shot(s) vs solver",
+   "shown": 111,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "shots",
+   "what": "± after 2 shot(s) vs solver",
+   "shown": 7.884203718620015,
+   "want": 7.884203718620015,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "shots",
+   "what": "± after 3 shot(s) vs solver",
+   "shown": 1.628118788463925,
+   "want": 1.628118788463925,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "shots",
+   "what": "answer latitude vs solver",
+   "shown": 17.48485697921677,
+   "want": 17.48485697921677,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 3/4",
+   "step": "shots",
+   "what": "answer longitude vs solver",
+   "shown": 101.7266811864995,
+   "want": 101.7266811864995,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "light",
+   "what": "w×h",
+   "shown": "1134 × 1512",
+   "want": "1134 × 1512",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "light",
+   "what": "f vs solver field of view",
+   "shown": 1300.1880932615509,
+   "want": 1300.1880932615509,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "detect",
+   "what": "stars found",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "detect",
+   "what": "stars found (detector run again)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "detect",
+   "what": "sky level = median of the grid",
+   "shown": 9.109999656677246,
+   "want": 9.1,
+   "tol": 0.051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "detect",
+   "what": "noise = median of the grid",
+   "shown": 2.1423568725585938,
+   "want": 2.14,
+   "tol": 0.0051,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "detect",
+   "what": "brightest centre",
+   "shown": "936.854, 184.183",
+   "want": "936.854, 184.183",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "rays",
+   "what": "field of view from guessed f",
+   "shown": 73.9048642837947,
+   "want": 73.9048642837947,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "rays",
+   "what": "guess is in the list",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "triangles",
+   "what": "s1/s3 picture",
+   "shown": 0.6889735847803923,
+   "want": 0.6889735847803926,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "triangles",
+   "what": "s1/s3 catalogue",
+   "shown": 0.6881626204465128,
+   "want": 0.6881626204465139,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "triangles",
+   "what": "s2/s3 picture",
+   "shown": 0.7809156970371149,
+   "want": 0.7809156970371149,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "triangles",
+   "what": "s2/s3 catalogue",
+   "shown": 0.7820260184255322,
+   "want": 0.7820260184255328,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "triangles",
+   "what": "shapes agree within the key tolerance",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "lock",
+   "what": "centre RA vs solver",
+   "shown": 110.85853561585536,
+   "want": 110.85853561585536,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "lock",
+   "what": "centre Dec vs solver",
+   "shown": 25.56825501437343,
+   "want": 25.56825501437343,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "odds",
+   "what": "matched k vs solver matches",
+   "shown": 69,
+   "want": 69,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "odds",
+   "what": "log10 (P × shapes tried) vs solver odds",
+   "shown": -201.84629087755792,
+   "want": -201.84629087755792,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "odds",
+   "what": "log10 P + log10 shapes tried = − solver odds",
+   "shown": -201.84629087755792,
+   "want": -201.84629087755792,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "odds",
+   "what": "log10 P recomputed from n, k, p",
+   "shown": -201.84629087755792,
+   "want": -201.84629087755792,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "distort",
+   "what": "final RMS vs solver",
+   "shown": 0.2880554254115977,
+   "want": 0.2880554254115977,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "distort",
+   "what": "f vs solver field of view",
+   "shown": 1300.1880932615509,
+   "want": 1300.1880932615509,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "DUT1",
+   "shown": 0.07250338541666679,
+   "want": 0.07250338541666679,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "DUT1 vs solver",
+   "shown": 0.07250338541666679,
+   "want": 0.07250338541666679,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "GMST",
+   "shown": 333.4957707999868,
+   "want": 333.4957707999868,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "equation of the equinoxes (″)",
+   "shown": 5.832550508216405,
+   "want": 5.832550508216405,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "GAST",
+   "shown": 333.4973909529058,
+   "want": 333.4973909529058,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "earth",
+   "what": "UTC",
+   "shown": "2026-01-15 14:33:45",
+   "want": "2026-01-15 14:33:45",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "gravity",
+   "what": "camera altitude vs solver",
+   "shown": 55.43446716317559,
+   "want": 55.43446716317559,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "gravity",
+   "what": "camera azimuth vs solver",
+   "shown": 69.4084634241168,
+   "want": 69.4084634241168,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "refract",
+   "what": "refraction of Alp Lyn at 29.2° (″)",
+   "shown": 98.01296286111744,
+   "want": 98.01296283369346,
+   "tol": 4.950648141684673,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "refract",
+   "what": "passes",
+   "shown": 6,
+   "want": 6,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "zenith Dec = latitude",
+   "shown": 16.997229701001913,
+   "want": 16.997229701001913,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "α − GAST",
+   "shown": 101.28478179637838,
+   "want": 101.28478179637835,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "polar motion x (″)",
+   "shown": 0.09740401041667213,
+   "want": 0.09740401041667213,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "polar motion y (″)",
+   "shown": 0.34170338541666434,
+   "want": 0.34170338541666434,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) latitude vs solver",
+   "shown": 16.997328078137837,
+   "want": 16.997328078137837,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "after polar motion (astronomic) longitude vs solver",
+   "shown": 101.284779363302,
+   "want": 101.284779363302,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "this shot latitude (geodetic)",
+   "shown": 16.997251117555397,
+   "want": 16.997251117555397,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "this shot longitude (geodetic)",
+   "shown": 101.28577836115426,
+   "want": 101.28577836115426,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "ξ (″)",
+   "shown": 0.27705809678893556,
+   "want": 0.27705809678893556,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "land",
+   "what": "η (″)",
+   "shown": -3.439296061296995,
+   "want": -3.439296061296995,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "± after 1 shot(s) vs solver",
+   "shown": 111,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "± after 2 shot(s) vs solver",
+   "shown": 7.884203718620015,
+   "want": 7.884203718620015,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "± after 3 shot(s) vs solver",
+   "shown": 1.628118788463925,
+   "want": 1.628118788463925,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "± after 4 shot(s) vs solver",
+   "shown": 1.347244312653562,
+   "want": 1.347244312653562,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "answer latitude vs solver",
+   "shown": 17.48520014789378,
+   "want": 17.48520014789378,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "step": "shots",
+   "what": "answer longitude vs solver",
+   "shown": 101.72681301780914,
+   "want": 101.72681301780914,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "light",
+   "what": "w×h",
+   "shown": "1134 × 1512",
+   "want": "1134 × 1512",
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "light",
+   "what": "f vs solver field of view",
+   "shown": 1300.0519835735222,
+   "want": 1300.0519835735224,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "detect",
+   "what": "stars found",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "detect",
+   "what": "stars found (detector run again)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "detect",
+   "what": "sky level = median of the grid",
+   "shown": 9.109999656677246,
+   "want": 9.1,
+   "tol": 0.051,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "detect",
+   "what": "noise = median of the grid",
+   "shown": 2.0904672145843506,
+   "want": 2.09,
+   "tol": 0.0051,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "detect",
+   "what": "brightest centre",
+   "shown": "1100.799, 764.361",
+   "want": "1100.799, 764.361",
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "rays",
+   "what": "field of view from guessed f",
+   "shown": 73.9048642837947,
+   "want": 73.9048642837947,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "rays",
+   "what": "guess is in the list",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "triangles",
+   "what": "s1/s3 picture",
+   "shown": 0.1371065158209126,
+   "want": 0.1371065158209122,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "triangles",
+   "what": "s1/s3 catalogue",
+   "shown": 0.136333553660666,
+   "want": 0.136333553660671,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "triangles",
+   "what": "s2/s3 picture",
+   "shown": 0.8674439991252421,
+   "want": 0.8674439991252423,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "triangles",
+   "what": "s2/s3 catalogue",
+   "shown": 0.8684610307134982,
+   "want": 0.8684610307134983,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "triangles",
+   "what": "shapes agree within the key tolerance",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "lock",
+   "what": "centre RA vs solver",
+   "shown": 41.90637465089921,
+   "want": 41.90637465089921,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "lock",
+   "what": "centre Dec vs solver",
+   "shown": 3.37993026267418,
+   "want": 3.37993026267418,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "odds",
+   "what": "matched k vs solver matches",
+   "shown": 85,
+   "want": 85,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "odds",
+   "what": "log10 (P × shapes tried) vs solver odds",
+   "shown": -251.81208247611843,
+   "want": -251.81208247611843,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "odds",
+   "what": "log10 P + log10 shapes tried = − solver odds",
+   "shown": -251.81208247611843,
+   "want": -251.81208247611843,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "odds",
+   "what": "log10 P recomputed from n, k, p",
+   "shown": -251.81208247611843,
+   "want": -251.8120824761185,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "distort",
+   "what": "final RMS vs solver",
+   "shown": 0.27912550939392494,
+   "want": 0.27912550939392494,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "distort",
+   "what": "f vs solver field of view",
+   "shown": 1300.0519835735222,
+   "want": 1300.0519835735224,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "step": "stop",
+   "what": "no tilt: the steps stop after the lens",
+   "shown": "light,detect,rays,triangles,lock,odds,distort",
+   "want": "light..distort",
+   "ok": true
+  }
+ ],
+ "screen": [
+  {
+   "which": "four",
+   "ids": 12,
+   "out": [
+    {
+     "step": "light",
+     "label": "ขนาดภาพ",
+     "value": "1134 × 1512",
+     "shown": "1134 × 1512 px",
+     "ok": true
+    },
+    {
+     "step": "light",
+     "label": "จุดกลางภาพ cₓ, c_y",
+     "value": "566.5, 755.5",
+     "shown": "566.5, 755.5 px",
+     "ok": true
+    },
+    {
+     "step": "light",
+     "label": "ระยะโฟกัสที่หาได้ f",
+     "value": 1300.1880932615509,
+     "shown": "1300.2 px",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "แสงฟ้า (ค่ากลาง)",
+     "value": 9.109999656677246,
+     "shown": "9.11",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "สัญญาณรบกวน σ",
+     "value": 2.1423568725585938,
+     "shown": "2.14",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "เกณฑ์",
+     "value": "5σ",
+     "shown": "5σ",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "ดาวที่พบ",
+     "value": 200,
+     "shown": "200",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "จุดกลางดวงที่สว่างสุด",
+     "value": "936.854, 184.183",
+     "shown": "936.854, 184.183 px",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ระยะโฟกัสที่เดา",
+     "value": 1256.2259370056852,
+     "shown": "1256.2 px",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "มุมภาพที่เดา",
+     "value": 73.9048642837947,
+     "shown": "73.9°",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ค่าที่เดาได้ทั้งหมด",
+     "value": 12,
+     "shown": "12",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ลองค่าที่",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "ดาวสามดวง",
+     "value": "Betelgeuse · Pollux · Procyon",
+     "shown": "Betelgeuse · Pollux · Procyon",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₁/s₃ ในภาพ",
+     "value": 0.6889735847803923,
+     "shown": "0.6890",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₁/s₃ แคตตาล็อก",
+     "value": 0.6881626204465128,
+     "shown": "0.6882",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₂/s₃ ในภาพ",
+     "value": 0.7809156970371149,
+     "shown": "0.7809",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₂/s₃ แคตตาล็อก",
+     "value": 0.7820260184255322,
+     "shown": "0.7820",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "สามเหลี่ยมในภาพที่ลอง",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "รูปที่ผ่านเกณฑ์ (สมมติฐาน)",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "ดาวแคตตาล็อกรอบภาพ",
+     "value": 480,
+     "shown": "480",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "คู่ที่ตรงกันรอบแรก",
+     "value": 58,
+     "shown": "58",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "รัศมีจับคู่รอบแรก",
+     "value": 22.68,
+     "shown": "22.7 px",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "กลางภาพ (RA, Dec)",
+     "value": "110.859°, 25.568°",
+     "shown": "110.859°, 25.568°",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "n จุดในภาพ",
+     "value": 120,
+     "shown": "120",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "k จุดที่ตรง",
+     "value": 69,
+     "shown": "69",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "p โอกาสต่อจุด",
+     "value": 0.0002955054818191457,
+     "shown": "0.000296",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "คู่ที่ถูกตัดออก",
+     "value": 2,
+     "shown": "2",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "log₁₀ P",
+     "value": -201.84629087755792,
+     "shown": "-201.8",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "log₁₀ (P × รูปที่ลอง 1)",
+     "value": -201.84629087755792,
+     "shown": "-201.8",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "k₁",
+     "value": 0.014631450948864054,
+     "shown": "0.01463",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "f",
+     "value": 1300.1880932615509,
+     "shown": "1300.19 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 1",
+     "value": 2.0912369569198552,
+     "shown": "2.091 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 2",
+     "value": 0.6978257815779048,
+     "shown": "0.698 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 3",
+     "value": 0.28805542541159196,
+     "shown": "0.288 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 4",
+     "value": 0.288055425411599,
+     "shown": "0.288 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดสุดท้าย",
+     "value": 0.2880554254115977,
+     "shown": "0.288 px",
+     "ok": true
+    },
+    {
+     "step": "gravity",
+     "label": "Z_cam",
+     "value": "0.0253, -0.5668, 0.8235",
+     "shown": "0.0253, -0.5668, 0.8235",
+     "ok": true
+    },
+    {
+     "step": "gravity",
+     "label": "กล้องเงย",
+     "value": 55.43446716317559,
+     "shown": "55.43°",
+     "ok": true
+    },
+    {
+     "step": "gravity",
+     "label": "กล้องหันไปทาง",
+     "value": 69.4084634241168,
+     "shown": "69.4°",
+     "ok": true
+    },
+    {
+     "step": "gravity",
+     "label": "จุดเหนือศีรษะ RA",
+     "value": 74.78217274928413,
+     "shown": "74.7822°",
+     "ok": true
+    },
+    {
+     "step": "gravity",
+     "label": "จุดเหนือศีรษะ Dec",
+     "value": 16.997229701001913,
+     "shown": "16.9972°",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "ตัวอย่าง: Alp Lyn",
+     "value": "98.0″ ที่มุมเงย 29.2°",
+     "shown": "98.0″ ที่มุมเงย 29.2°",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 1",
+     "value": "17.00174, 101.29717",
+     "shown": "17.00174, 101.29717",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 2",
+     "value": "16.99733, 101.28479",
+     "shown": "16.99733, 101.28479",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 3",
+     "value": "16.99733, 101.28478",
+     "shown": "16.99733, 101.28478",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 4",
+     "value": "16.99733, 101.28478",
+     "shown": "16.99733, 101.28478",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 5",
+     "value": "16.99733, 101.28478",
+     "shown": "16.99733, 101.28478",
+     "ok": true
+    },
+    {
+     "step": "refract",
+     "label": "รอบ 6",
+     "value": "16.99733, 101.28478",
+     "shown": "16.99733, 101.28478",
+     "ok": true
+    },
+    {
+     "step": "earth",
+     "label": "UTC",
+     "value": "2026-01-15 14:33:45",
+     "shown": "2026-01-15 14:33:45",
+     "ok": true
+    },
+    {
+     "step": "earth",
+     "label": "DUT1 = UT1 − UTC",
+     "value": 0.07250338541666679,
+     "shown": "0.0725 s",
+     "ok": true
+    },
+    {
+     "step": "earth",
+     "label": "GMST",
+     "value": 333.4957707999868,
+     "shown": "333.4958°",
+     "ok": true
+    },
+    {
+     "step": "earth",
+     "label": "สมการวิษุวัต",
+     "value": 5.832550508216405,
+     "shown": "5.83″",
+     "ok": true
+    },
+    {
+     "step": "earth",
+     "label": "GAST",
+     "value": 333.4973909529058,
+     "shown": "333.4974°",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "δ → φ",
+     "value": 16.997229701001913,
+     "shown": "16.9972°",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "α − GAST",
+     "value": "74.7822 − 333.4974 = 101.2848°",
+     "shown": "74.7822 − 333.4974 = 101.2848°",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "ขั้วโลกเคลื่อน x, y",
+     "value": "0.097″, 0.342″",
+     "shown": "0.097″, 0.342″",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "หลังแก้ขั้วโลก",
+     "value": "16.99733, 101.28478",
+     "shown": "16.99733, 101.28478",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "แรงโน้มถ่วงเอียง ξ, η",
+     "value": "0.28″, -3.44″",
+     "shown": "0.28″, -3.44″",
+     "ok": true
+    },
+    {
+     "step": "land",
+     "label": "ภาพนี้: φ, λ",
+     "value": "16.99725, 101.28578",
+     "shown": "16.99725, 101.28578",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "1 ภาพ",
+     "value": "±111 กม.",
+     "shown": "±111 กม.",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "2 ภาพ",
+     "value": "±7.88 กม.",
+     "shown": "±7.88 กม.",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "3 ภาพ",
+     "value": "±1.63 กม.",
+     "shown": "±1.63 กม.",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "4 ภาพ",
+     "value": "±1.35 กม.",
+     "shown": "±1.35 กม.",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "ความเอียงคลาดที่หาได้",
+     "value": 0.3082114551527214,
+     "shown": "0.308°",
+     "ok": true
+    },
+    {
+     "step": "shots",
+     "label": "คำตอบ",
+     "value": "17.48520, 101.72681",
+     "shown": "17.48520, 101.72681",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "which": "notilt",
+   "ids": 8,
+   "out": [
+    {
+     "step": "light",
+     "label": "ขนาดภาพ",
+     "value": "1134 × 1512",
+     "shown": "1134 × 1512 px",
+     "ok": true
+    },
+    {
+     "step": "light",
+     "label": "จุดกลางภาพ cₓ, c_y",
+     "value": "566.5, 755.5",
+     "shown": "566.5, 755.5 px",
+     "ok": true
+    },
+    {
+     "step": "light",
+     "label": "ระยะโฟกัสที่หาได้ f",
+     "value": 1300.0519835735222,
+     "shown": "1300.1 px",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "แสงฟ้า (ค่ากลาง)",
+     "value": 9.109999656677246,
+     "shown": "9.11",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "สัญญาณรบกวน σ",
+     "value": 2.0904672145843506,
+     "shown": "2.09",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "เกณฑ์",
+     "value": "5σ",
+     "shown": "5σ",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "ดาวที่พบ",
+     "value": 200,
+     "shown": "200",
+     "ok": true
+    },
+    {
+     "step": "detect",
+     "label": "จุดกลางดวงที่สว่างสุด",
+     "value": "1100.799, 764.361",
+     "shown": "1100.799, 764.361 px",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ระยะโฟกัสที่เดา",
+     "value": 1256.2259370056852,
+     "shown": "1256.2 px",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "มุมภาพที่เดา",
+     "value": 73.9048642837947,
+     "shown": "73.9°",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ค่าที่เดาได้ทั้งหมด",
+     "value": 12,
+     "shown": "12",
+     "ok": true
+    },
+    {
+     "step": "rays",
+     "label": "ลองค่าที่",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "ดาวสามดวง",
+     "value": "Zet Per · Sheratan · Hamal",
+     "shown": "Zet Per · Sheratan · Hamal",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₁/s₃ ในภาพ",
+     "value": 0.1371065158209126,
+     "shown": "0.1371",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₁/s₃ แคตตาล็อก",
+     "value": 0.136333553660666,
+     "shown": "0.1363",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₂/s₃ ในภาพ",
+     "value": 0.8674439991252421,
+     "shown": "0.8674",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "s₂/s₃ แคตตาล็อก",
+     "value": 0.8684610307134982,
+     "shown": "0.8685",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "สามเหลี่ยมในภาพที่ลอง",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "triangles",
+     "label": "รูปที่ผ่านเกณฑ์ (สมมติฐาน)",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "ดาวแคตตาล็อกรอบภาพ",
+     "value": 475,
+     "shown": "475",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "คู่ที่ตรงกันรอบแรก",
+     "value": 62,
+     "shown": "62",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "รัศมีจับคู่รอบแรก",
+     "value": 22.68,
+     "shown": "22.7 px",
+     "ok": true
+    },
+    {
+     "step": "lock",
+     "label": "กลางภาพ (RA, Dec)",
+     "value": "41.906°, 3.380°",
+     "shown": "41.906°, 3.380°",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "n จุดในภาพ",
+     "value": 120,
+     "shown": "120",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "k จุดที่ตรง",
+     "value": 85,
+     "shown": "85",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "p โอกาสต่อจุด",
+     "value": 0.0003904893866895854,
+     "shown": "0.000390",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "คู่ที่ถูกตัดออก",
+     "value": 1,
+     "shown": "1",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "log₁₀ P",
+     "value": -251.81208247611843,
+     "shown": "-251.8",
+     "ok": true
+    },
+    {
+     "step": "odds",
+     "label": "log₁₀ (P × รูปที่ลอง 1)",
+     "value": -251.81208247611843,
+     "shown": "-251.8",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "k₁",
+     "value": 0.015916797024487863,
+     "shown": "0.01592",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "f",
+     "value": 1300.0519835735222,
+     "shown": "1300.05 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 1",
+     "value": 1.38048361901903,
+     "shown": "1.380 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 2",
+     "value": 0.27912550939391784,
+     "shown": "0.279 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 3",
+     "value": 0.27912550939392317,
+     "shown": "0.279 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดเฉลี่ย รอบ 4",
+     "value": 0.2791255093939232,
+     "shown": "0.279 px",
+     "ok": true
+    },
+    {
+     "step": "distort",
+     "label": "คลาดสุดท้าย",
+     "value": 0.27912550939392494,
+     "shown": "0.279 px",
+     "ok": true
+    },
+    {
+     "title": "ทางไหนคือข้างล่าง?",
+     "extra": true,
+     "rows": 0
+    }
+   ]
+  }
+ ],
+ "film": [
+  {
+   "id": "light",
+   "text": "f = 1300.2 px",
+   "want": [
+    1300.1880932615509
+   ],
+   "ok": true
+  },
+  {
+   "id": "detect",
+   "text": "200 ดวง",
+   "want": [
+    200
+   ],
+   "ok": true
+  },
+  {
+   "id": "rays",
+   "text": "f ≈ 1256 px",
+   "want": [
+    1256.2259370056852
+   ],
+   "ok": true
+  },
+  {
+   "id": "triangles",
+   "text": "0.689 ≈ 0.688",
+   "want": [
+    0.6889735847803923,
+    0.6881626204465128
+   ],
+   "ok": true
+  },
+  {
+   "id": "lock",
+   "text": "58 คู่",
+   "want": [
+    58
+   ],
+   "ok": true
+  },
+  {
+   "id": "odds",
+   "text": "P = 10^-201.8",
+   "want": [
+    -201.84629087755792
+   ],
+   "ok": true
+  },
+  {
+   "id": "distort",
+   "text": "0.29 px",
+   "want": [
+    0.2880554254115977
+   ],
+   "ok": true
+  },
+  {
+   "id": "gravity",
+   "text": "δ = 16.9972°",
+   "want": [
+    16.997229701001913
+   ],
+   "ok": true
+  },
+  {
+   "id": "refract",
+   "text": "98.0″",
+   "want": [
+    98.01296286111744
+   ],
+   "ok": true
+  },
+  {
+   "id": "earth",
+   "text": "GAST 333.4974°",
+   "want": [
+    333.4973909529058
+   ],
+   "ok": true
+  },
+  {
+   "id": "land",
+   "text": "16.9973°  101.2858°",
+   "want": [
+    16.997251117555397,
+    101.28577836115426
+   ],
+   "ok": true
+  },
+  {
+   "id": "shots",
+   "text": "±1.35 กม.",
+   "want": [
+    1.347244312653562
+   ],
+   "ok": true
+  }
+ ]
+}

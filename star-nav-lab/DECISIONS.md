@@ -288,3 +288,24 @@ Without a star fix the heading is corrected by the World Magnetic Model 2025 dec
 dial is dashed, labelled "น. ขึ้น", and the arrow shows the bearing with north up; on iOS a "เปิดเข็มทิศ" link asks for permission.
 Simulated shots never feed the correction. Whether iOS reports the same heading reference with the phone held up at the sky and held
 flat, which the star fix assumes, needs a real iPhone (TESTS.md T14).
+
+**D43. Circles of position and hand-step drawings.** The typed-angles answer and all three hand pages end on a globe: each star's
+ground point (latitude δ, longitude α′ − GMST) with its circle of radius 90° − h, drawn one after another with the real numbers
+in a legend (ground point, 90° − h = r, and r in km), then the answer as a ring (never a dot) and a close-in. The legend's numbers
+come from `hand.circlesOf`, the same rounded steps the student writes down. The two-star page says the two circles cross twice and
+the sign of c picks you; the typed-angles answer already lists the other crossing. The "how far to" page draws the route instead.
+Every hand step has a 92 × 64 drawing beside it, made from that step's value and the ones around it (a dial for times and angles,
+the horizon for altitudes, axes for vector parts, two rays for the dot product, the two crossings for c, a great-circle arc for the
+distance). Refraction is drawn ×60 and Polaris's polar distance ×10, and the drawing says so; the distance arc says "not to scale".
+They draw in as they scroll into view; reduced motion shows them drawn.
+
+**D44. The method view's numbers are tested against the solver** (`shots/method_values.cjs`, results in
+`results/method_values.json`). Four SIMULATED demo shots and one picture without tilt: 209 checks of the trace against the solver's own
+output or an independent recomputation (the detector run again on the same pixels, both triangle shapes from the pixels and from the
+catalogue, the binomial tail from n, k, p, sidereal time and polar motion from `makeContext`, refraction from the engine's formula,
+the gravity-tilt grid looked up again, every "± after n shots" against the answer the solver gave after n shots), then 101 rows read
+back off the steps view, then the film's 12 big numbers at the end of each step. All pass. The test found three things, fixed:
+the picture centre was computed from an earlier rotation than the solver's final one (2·10⁻⁸°, now the same rotation); the odds step
+showed only the chance for one triangle guess, while the solver decides on that times the number of shapes tried (a row now shows
+log₁₀(P × shapes tried), equal to minus the solver's odds); "this shot φ, λ" is geodetic (after the gravity tilt) while the solver's
+per-shot answer is astronomic: both are now compared with their own counterparts. The maths is unchanged.

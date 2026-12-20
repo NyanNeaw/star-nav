@@ -55,7 +55,8 @@ export function stepData(T) {
     text: L('ตัดคู่ที่ไม่ตรงออก แล้วคิดโอกาสที่จุดจะตรงกับดาวเองโดยบังเอิญ', 'Wrong pairs drop out; then the chance that the dots matched by luck is worked out.'),
     formula: 'P = Σ_{j ≥ k−2} C(n, j) pʲ (1−p)ⁿ⁻ʲ',
     rows: [['n ' + L('จุดในภาพ', 'dots'), S.n, ''], ['k ' + L('จุดที่ตรง', 'matched'), S.k, ''], ['p ' + L('โอกาสต่อจุด', 'chance per dot'), S.p, '', 6],
-      [L('คู่ที่ถูกตัดออก', 'Pairs dropped'), dropped.length, ''], ['log₁₀ P', S.logP, '', 1]] });
+      [L('คู่ที่ถูกตัดออก', 'Pairs dropped'), dropped.length, ''], ['log₁₀ P', S.logP, '', 1],
+      [`log₁₀ (P × ${L('รูปที่ลอง', 'shapes tried')} ${h.hypothesesAt ?? 1})`, -S.logOdds, '', 1]] });
   const st = S.stages || [];
   steps.push({ id: 'distort', title: L('เลนส์บิด', 'Lens bend'),
     text: L('ปรับระยะโฟกัสและความโค้งของเลนส์ทีละรอบ จนทุกจุดนั่งบนดาวของมัน', 'Focal length and lens curve are refined round by round until every dot sits on its star.'),
