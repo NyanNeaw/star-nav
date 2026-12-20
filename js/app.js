@@ -689,8 +689,10 @@ function panelSettings(body) {
     <div class="set"><div>${esc(t('dut1'))}<small>${esc(t('dut1Sub'))}</small></div><input class="field" id="sD" type="number" step="0.001" inputmode="decimal" value="${S.dut1 ?? ''}" placeholder="IERS"></div>
     <div class="set"><div>${esc(t('sensorLog'))}</div><button class="btn small quiet" id="logBtn">${esc(log ? t('logStop') : t('logStart'))}</button></div>
     <div class="set"><div>${esc(t('speed'))}<pre class="small" id="benchOut"></pre></div><button class="btn small quiet" id="benchBtn">${esc(t('speedRun'))}</button></div>
+    <div class="set"><div>${esc(t('offlineRow'))}</div><span class="offst" id="offState">…</span></div>
     <div class="credits">${info ? `${esc(t('iers', { d: info.iersEnd }))}<br>${esc(t('catalog', { n: info.stars.toLocaleString('en-US') }))}<br>` : ''}
       ${esc(t('creditsText'))}</div>`;
+  offlineState().then(ok => { const e = $('offState'); if (e) { e.textContent = t(ok ? 'offline' : 'offlineNot'); e.classList.toggle('ok', ok); } });
   wireSeg(body, v => setLang(v));
   const tog = (id, key, after) => { $(id).onclick = () => { S[key] = !S[key]; saveS(); $(id).setAttribute('aria-checked', String(S[key])); after && after(); }; };
   tog('sRed', 'red', () => { applyRed(); $('redBtn').classList.toggle('on', S.red); }); tog('sDov', 'dov');
@@ -750,6 +752,10 @@ Promise.all([call('init'), loadPlaces('data/places_th.bin').catch(() => null)]).
   status(cam ? 'stReady' : 'stNoCam');
   document.body.dataset.ready = '1';
 }).catch(fail);
+// saved for offline: a service worker controls the page and its cache is there
+async function offlineState() {
+  try { return !!navigator.serviceWorker?.controller && (await caches.keys()).some(k => k.startsWith('starnav-')); } catch { return false; }
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 window.__starnav = { call, renderAnswer, solved, setFrame, lightUp, openPhoto, openMethod, openMap, app, FEATURES, describe, saveCurrent, openSaved, store,

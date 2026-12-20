@@ -2,7 +2,7 @@
    caches named starnav-* are ever deleted: the origin (nyanneaw.github.io)
    is shared with the main site. Bump VERSION when any file changes so
    phones pick up the new set. */
-const VERSION = 'starnav-9';
+const VERSION = 'starnav-10';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png',
   'fonts/Anuphan.woff2', 'fonts/IBMPlexMono-Regular.woff2', 'fonts/IBMPlexMono-Medium.woff2', 'fonts/Kanit-Black.woff2',
   'js/app.js', 'js/i18n.js', 'js/ui.js', 'js/store.js', 'js/exif.js', 'js/camera.js', 'js/handview.js', 'js/hand.js', 'js/worker.js',

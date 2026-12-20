@@ -219,15 +219,17 @@ and times uniformly over 2000–2050. Nothing needs Polaris. The southern sky wo
 
 ## Goal 4: a first-time user in under 60 seconds (NOT MEASURED)
 
-This needs people (T7). What the app does to make it likely:
-- It opens on the camera mode with one button (เริ่ม).
+This needs people (T7, and T9 for one hand in the dark). What the app does to make it likely:
+- It opens straight onto the live sky with one button (ถ่ายฟ้า) within thumb reach. There is no mode to choose.
 - The iOS permission prompts appear on the first tap.
-- Each shot is a 3-second hold with a ring countdown. After a shot, the app says which way to turn and shows 4 dots for the 4 shots.
-- An answer appears after the first shot, with a warning, and gets better with each shot.
+- Each shot is a 3-second hold with a ring countdown. After a shot, the app says which way to turn ("อีก 3 ทิศ").
+- An answer appears after the first shot: the biggest text on screen is the place, or "ยังบอกชื่อที่ไม่ได้" with the ± when the
+  circle is too wide to name one. It gets better with each shot.
+- Photo import, typed angles, the hand method and the simulator sit in เครื่องมือ, out of the main flow.
 
 Estimate from the steps: 1 tap, 2 permission prompts, then 4 × (3 s hold + about 1 s solve + about 5 s turning), about 40–45 s.
-This is an estimate, not a measurement. Test T1 (does Safari's camera see stars at all) comes first. If it fails, this goal fails in camera
-mode and depends on Photo mode instead.
+This is an estimate, not a measurement. Test T1 (does Safari's camera see stars at all) comes first. If it fails, this goal fails with
+the live camera and depends on a photo instead.
 
 ---
 
@@ -276,25 +278,115 @@ What the files contain (REAL): an EXIF Orientation tag and nothing else, with no
 
 ---
 
+## The redesign
+
+The interface was rebuilt around one flow: **shoot → answer → map**. The live sky, the shot and the map fill the screen; each
+screen has one main action within thumb reach. The math and the accuracy results above did not change (e2e still returns
+0.000 m; hand_check, hand_example, hand_cases and the Astropy cases are byte-identical; DECISIONS D46).
+
+**How it was decided.** Three directions were drawn as real iPhone-size screens and compared
+([`design/directions/board.jpg`](design/directions/board.jpg); all three kept as HTML): A "instrument" (near-black, one amber accent,
+Anuphan), B "title card", C "star chart". A was built (D29). For the film's steps 3–5, a 3D "dome" and a flat "chart" were
+compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3-5-dome-vs-chart.mp4)); the dome was built (D38).
+
+**What a person sees.**
+- **Answer** (D32): the place in plain words is the biggest thing on screen, then the coordinates, then "อาจคลาดได้ราว ±n".
+  When the circle is too wide to name a place it says so ("ยังบอกชื่อที่ไม่ได้ ±111 กม."). Details are in a pull-up sheet.
+  Time and time zone appear only when missing or wrong (D33).
+- **Map** (D41, D42): the offline OSM map of Thailand, the position as an error circle, never a dot. A tap drops a pin with the
+  nearest place, km ± σ, bearing and an arrow that turns with the phone, corrected by the star fix (or the WMM declination);
+  inside the circle it says "คุณอาจอยู่ที่นั่นแล้ว". Dragging and pinching never drop a pin.
+- **Method view** (D36–D39): never autoplays. ดูวิธีคิด → ดูแบบหนัง (a 40 s cut) or ดูทีละขั้น (12 steps, each with a drawing,
+  the formula, that photo's numbers and one sentence; back, next, jump; closing returns to the answer as it was). Enlargements are
+  labelled with the real value. Without a tilt it stops at "which way is down?". Saved results reopen it offline.
+- **Typed angles and hand methods** (D43) end on a globe with each star's circle of position, and every hand step has a small drawing
+  with its real numbers.
+- **Demo** (D40): one tap ("ดูเดโม (จำลอง)") runs four simulated shots through the real pipeline, the film, the map and a pin,
+  about 63 s, labelled simulated on every screen.
+- **Red mode** (D34) turns everything red, the map and film included. Thai by default, English in settings or tools.
+
+**Checks** (all in headless Chromium at iPhone 15 size on a 4-core Linux machine; none is an iPhone):
+
+| Check | Script | Result |
+|---|---|---|
+| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 12 film numbers: 0 mismatches; no-tilt ends on the question (D44) |
+| Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 40 s film with map |
+| Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
+| Loads with no errors | `shots/smoke.cjs` | pass |
+| Frame cost (proxy for 60 fps, D45) | `shots/frame_cost.cjs` | map p50 7.0 ms, p95 12.2 ms; film p50 2.1 ms, p95 15.2 ms (budget 16.7 ms). Real iPhone: T13 |
+| First download | the service worker's file list | 48 files, 5.19 MB (limit 15 MB) |
+| In-app speed test | `shots/bench_browser.cjs` | 169/200 answered, all correct, p50 2.9 ms, p99 186 ms |
+
+**Videos** (in [`videos/`](videos/), all **simulated** data, labelled on screen):
+
+| File | What | Made by |
+|---|---|---|
+| `film-th-simulated-4shots.mp4` | The 40 s cinematic cut, frame by frame at 30 fps | `shots/film_video.cjs` |
+| `film-th-simulated-notilt.mp4` | The cut for a shot without tilt: it stops at the gravity step | `shots/film_video.cjs --notilt` |
+| `steps-th-simulated.mp4` | Step by step: answer → ดูวิธีคิด → 12 steps → a jump back → close to the answer | `shots/steps_video.cjs` |
+| `demo-th-simulated.mp4` | The one-tap demo, real time | `shots/demo_video.cjs` |
+| `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 | `shots/film_video.cjs --style` |
+
+The step and demo videos are recorded in real time in headless Chromium, so a stutter in them says nothing about an iPhone.
+
+**Not tested yet** (needs a real iPhone or real people): T9–T17 in [TESTS.md](TESTS.md), listed in "What is still missing" below.
+
+---
+
 ## Screenshots
 
-Taken with Playwright's Chromium at iPhone 15 size (393 × 852, ×3). This is not Safari on a real iPhone.
-They are in [`screenshots/`](screenshots/):
+Taken with Playwright's Chromium at iPhone 15 size (393 × 659 viewport, ×2) by `shots/shoot.cjs`. This is not Safari on a real
+iPhone (T13, T16). Every answer in them comes from the **simulated** demo shots or a simulated camera feed, and says so on screen.
+Your two photos are not in the repository, so the redesign has no screenshots of them; the old interface's screenshots of them are
+in the history of PR #1 (commit 9fe3917). They are in [`screenshots/`](screenshots/):
 
 | File | What it shows | Data |
 |---|---|---|
-| ![](screenshots/01-find-camera-light.png) `01-find-camera-light` | First screen, camera mode | — |
-| ![](screenshots/02-photo-real-light.png) `02-photo-real-light` | Photo 1, stars named (95 matched) | REAL photo |
-| ![](screenshots/02b-photo-real-answer.png) `02b-photo-real-answer` | The answer for photo 1: stars known, no position because the file has no tilt | REAL photo |
-| ![](screenshots/03-photo-real-dark.png) `03-photo-real-dark` | Same, dark theme | REAL photo |
-| ![](screenshots/04-photo-real-en.png) `04-photo-real-en` | Same, English | REAL photo |
-| ![](screenshots/11-photo2-real.png) `11-photo2-real` | Photo 2 (7 stars) | REAL photo |
-| ![](screenshots/05-angles-simulated-input.png) `05-angles-simulated-input` | Star angles mode: Altair and Fomalhaut | SIMULATED altitudes (what Loei would see) |
-| ![](screenshots/06-destination.png) `06-destination` | Distance and direction to Bangkok | from the simulated input above |
-| ![](screenshots/07-hand-two-star.png) `07-hand-two-star` | By hand, two stars, step by step with a check box per step | SIMULATED example |
-| ![](screenshots/08-hand-polaris.png) `08-hand-polaris` | By hand, Polaris + one star | SIMULATED example |
-| ![](screenshots/09-hand-dark.png) `09-hand-dark` | By hand, dark theme | SIMULATED example |
-| ![](screenshots/10-simulator-handheld.png) `10-simulator-handheld` | Accuracy simulator, handheld | SIMULATED |
+| ![](screenshots/01-no-camera.png) `01-no-camera` | First screen with no camera: what happened, what to do, ดูเดโม (จำลอง) | — |
+| ![](screenshots/02-demo-countdown.png) `02-demo-countdown` | The one-tap demo, shot 1 counting down; the bar says simulated | SIMULATED |
+| ![](screenshots/03-sky-simulated-camera.png) `03-sky-simulated-camera` | The live sky through a simulated camera feed, stars named | SIMULATED camera |
+| ![](screenshots/04-shooting.png) `04-shooting` | Holding still: the shutter ring fills over 3 s | SIMULATED camera |
+| ![](screenshots/05-answer-camera-one-shot.png) `05-answer-camera-one-shot` | One shot from the camera: "too wide to name a place, ±111 km" | SIMULATED |
+| ![](screenshots/06-answer-one-shot.png) `06-answer-one-shot` | Same, from the demo shots | SIMULATED |
+| ![](screenshots/07-answer-four-shots.png) `07-answer-four-shots` | Four shots: เลย, 610 m south of the town, ±1.3 km | SIMULATED |
+| ![](screenshots/08-answer-details.png) `08-answer-details` | The sheet pulled up: shots, stars, time | SIMULATED |
+| ![](screenshots/09-method-choose.png) `09-method-choose` | ดูวิธีคิด: the film or step by step | SIMULATED |
+| ![](screenshots/10-film-starlight.png) `10-film-starlight` | Film step 1: starlight onto the sensor, real focal length | SIMULATED |
+| ![](screenshots/11-film-triangles.png) `11-film-triangles` | Film: matching triangles | SIMULATED |
+| ![](screenshots/12-film-odds.png) `12-film-odds` | Film: could it be chance? | SIMULATED |
+| ![](screenshots/13-film-refraction.png) `13-film-refraction` | Film: refraction, exaggerated ×120 and labelled with the real value | SIMULATED |
+| ![](screenshots/14-film-touchdown.png) `14-film-touchdown` | Film: the zenith comes down to Earth | SIMULATED |
+| ![](screenshots/15-film-more-shots.png) `15-film-more-shots` | Film: more shots, smaller circle, on the OSM map | SIMULATED |
+| ![](screenshots/16-steps-01.png) `16-steps-01` | Step view, step 1: drawing, formula, real numbers, one sentence | SIMULATED |
+| ![](screenshots/17-steps-04-triangles.png) `17-steps-04-triangles` | Step 4: the triangle and its side ratios | SIMULATED |
+| ![](screenshots/18-steps-06-odds.png) `18-steps-06-odds` | Step 6: the odds | SIMULATED |
+| ![](screenshots/19-steps-08-gravity.png) `19-steps-08-gravity` | Step 8: which way is down | SIMULATED |
+| ![](screenshots/20-steps-12-shots.png) `20-steps-12-shots` | Step 12: ±111 → ±7.88 → … km as shots are added | SIMULATED |
+| ![](screenshots/21-map.png) `21-map` | The map: an error circle, never a dot | SIMULATED |
+| ![](screenshots/22-map-pin.png) `22-map-pin` | A tapped pin: place, km ± , bearing, arrow (north up: no compass here) | SIMULATED |
+| ![](screenshots/23-map-pin-inside.png) `23-map-pin-inside` | A pin inside the circle: "you may already be there" | SIMULATED |
+| ![](screenshots/24-tools.png) `24-tools` | เครื่องมือ: photo, typed angles, by hand, simulator, saved, demo | — |
+| ![](screenshots/25-angles.png) `25-angles` | Typed star angles | — |
+| ![](screenshots/26-angles-globe.png) `26-angles-globe` | Typed angles answer with its circles of position on a globe | SIMULATED altitudes |
+| ![](screenshots/27-hand-two-stars.png) `27-hand-two-stars` | By hand, two stars: what is given | SIMULATED example |
+| ![](screenshots/28-hand-steps.png) `28-hand-steps` | By hand: each step with a small drawing and its number | SIMULATED example |
+| ![](screenshots/29-hand-globe.png) `29-hand-globe` | By hand, two stars: the two circles cross | SIMULATED example |
+| ![](screenshots/30-hand-polaris-globe.png) `30-hand-polaris-globe` | By hand, Polaris: the circle is a latitude line | SIMULATED example |
+| ![](screenshots/31-hand-distance.png) `31-hand-distance` | By hand, distance and direction | SIMULATED example |
+| ![](screenshots/32-simulator.png) `32-simulator` | Accuracy simulator | SIMULATED |
+| ![](screenshots/33-saved-empty.png) `33-saved-empty` | Saved results, none yet: what to do | — |
+| ![](screenshots/34-settings.png) `34-settings` | Settings: language, red mode, weather, technical values, offline | — |
+| ![](screenshots/35-answer-no-tilt.png) `35-answer-no-tilt` | Stars named, no tilt: stops at "which way is down?" | SIMULATED |
+| ![](screenshots/36-answer-no-stars.png) `36-answer-no-stars` | No stars found: what to do | SIMULATED |
+| ![](screenshots/37-answer-too-few.png) `37-answer-too-few` | Too few stars: what to do | SIMULATED |
+| ![](screenshots/38-answer-no-time.png) `38-answer-no-time` | A photo with no time: type it in | SIMULATED |
+| ![](screenshots/39-answer-time-wrong.png) `39-answer-time-wrong` | A time when the Sun was up: say so, fix it | SIMULATED |
+| ![](screenshots/40-red-answer.png) `40-red-answer` | Red mode: the answer | SIMULATED |
+| ![](screenshots/41-red-map.png) `41-red-map` | Red mode: the map too | SIMULATED |
+| ![](screenshots/42-en-no-camera.png) `42-en-no-camera` | English: no camera | — |
+| ![](screenshots/43-en-answer.png) `43-en-answer` | English: the answer | SIMULATED |
+| ![](screenshots/44-en-map.png) `44-en-map` | English: the map with a pin | SIMULATED |
+| ![](screenshots/45-en-steps-earth.png) `45-en-steps-earth` | English: step 10, Earth turns | SIMULATED |
 
 The images are narrow previews. Open a file for full size. The date fields show Chromium's own format. Safari on an iPhone draws its own.
 
@@ -311,6 +403,15 @@ The images are narrow previews. Open a file for full size. The date fields show 
 | Solver speed on an iPhone | Goal 2, under 1 s | T6, in-app speed test |
 | First-time user time | Goal 4 | T7 |
 | Student time by hand | Goal 5 | T8 |
+| A first-time user, Thai, one hand, in the dark | The redesign's first "done means" | T9 |
+| A stranger explains the method after one viewing | The film and step view | T10 |
+| Red mode over the live camera and the map on iOS | Night vision | T11 |
+| iOS permission prompts and refusals | Every screen says what to do | T12 |
+| 60 fps on an iPhone | Film, map, step view | T13 (Chromium proxy: see "The redesign") |
+| The compass held up vs flat; the star-fix correction | The map's arrow | T14 |
+| Home Screen install and offline on iOS | Works offline | T15 (Chromium: passes) |
+| Safe areas on real devices | Thumb reach, nothing hidden | T16 |
+| The demo on a real phone | Judges, indoors | T17 |
 | World gravity grid | Stand accuracy outside Thailand | Build a 5′ grid from all GGMplus tiles (about 74 GB to download, about 7 MB to ship) |
 
 ## Reproduce

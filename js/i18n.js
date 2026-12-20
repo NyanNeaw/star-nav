@@ -58,7 +58,7 @@ const S = {
     tech: 'ข้อมูลทางเทคนิค', iers: 'ตาราง IERS ถึง {d}', catalog: 'แคตตาล็อกดาว {n} ดวง (HYG v4.1)', credits: 'ที่มา',
     // errors
     errTitle: 'มีบางอย่างผิดพลาด', errText: 'ลองอีกครั้ง ถ้ายังไม่ได้ ส่งข้อความด้านล่างให้ผู้พัฒนา',
-    offline: 'ใช้ได้แบบออฟไลน์', km: 'กม.', m: 'ม.', simulated: 'จำลอง', simulatedLong: 'ข้อมูลจำลอง ไม่ใช่ผลจริง',
+    offline: 'ใช้ได้แบบออฟไลน์', offlineNot: 'ยังไม่ได้ เปิดแอปตอนมีเน็ตอีกครั้ง', offlineRow: 'ออฟไลน์', km: 'กม.', m: 'ม.', simulated: 'จำลอง', simulatedLong: 'ข้อมูลจำลอง ไม่ใช่ผลจริง',
     // method
     method: 'วิธีคิด', film: 'ดูแบบหนัง', filmSub: 'ราว 40 วินาที', steps: 'ดูทีละขั้น', stepsSub: 'ทีละขั้น พร้อมสูตรและตัวเลขของคุณ', methodFor: 'ของภาพนี้',
     shootAgain: 'ถ่ายอีกครั้ง', backToSky: 'กลับไปที่ฟ้า', noTimeTitle: 'จำดาวได้แล้ว แต่ยังไม่รู้เวลาที่ถ่าย', tiltManual: 'ถ้ารู้มุมเอียงของเครื่องตอนถ่าย (β, γ องศา) ใส่ตรงนี้',
@@ -116,7 +116,7 @@ const S = {
     sensorLog: 'Sensor log (T2)', logStart: 'Start recording', logStop: 'Stop and save file', speed: 'Speed test (T6)', speedRun: 'Run test',
     tech: 'Technical', iers: 'IERS table to {d}', catalog: 'Star catalogue: {n} stars (HYG v4.1)', credits: 'Credits',
     errTitle: 'Something went wrong', errText: 'Try again. If it keeps happening, send the text below to the developer.',
-    offline: 'Works offline', km: 'km', m: 'm', simulated: 'simulated', simulatedLong: 'Simulated data, not a real result',
+    offline: 'Works offline', offlineNot: 'Not yet: open the app once more online', offlineRow: 'Offline', km: 'km', m: 'm', simulated: 'simulated', simulatedLong: 'Simulated data, not a real result',
     method: 'How it works', film: 'Watch the film', filmSub: 'About 40 seconds', steps: 'Step by step', stepsSub: 'One step at a time, with the formula and your numbers', methodFor: 'for this picture',
     shootAgain: 'Shoot again', backToSky: 'Back to the sky', noTimeTitle: 'Stars named, but when was it taken?', tiltManual: 'If you know the phone’s tilt when it was taken (β, γ in degrees), enter it here',
     yourLat: 'Your latitude', polarisLonNeed: 'Polaris gives latitude only. Add another star for longitude', centreNear: 'The centre is around {n}', yourPos: 'Your position',

@@ -327,3 +327,17 @@ telephoto and video benchmarks gave identical accuracy fields. The five main one
 fewer frames with the same wrong count (seed 33: 3 wrong, as before): the solver has a time budget per frame. Seed 31 run alone
 answered 2,124 of 2,500 against the stored 2,123, 0 wrong. The stored results (run alone) are kept. First download: 48 files,
 5.18 MB (the limit is 15 MB). Fonts the app does not load moved next to the design mockups that use them; three unused ones deleted.
+
+**D47. The final review.** Every screen was shot at iPhone size (`shots/shoot.cjs`, 45 screens) and looked at in sheets of six.
+Changed: the no-stars and too-few answers lost an accent side bar (a template look) and now use the same big title as every
+other answer; the saved-results empty state got a line icon; formulas in the step view wrap instead of clipping; the film's map
+names towns only, because village names ran into its big words, and its OpenStreetMap credit moved off the play button; the typed
+angles' star picker shows the whole name. The redesign had dropped the "works offline" line that TESTS.md relies on, so Settings
+now has an ออฟไลน์ row ("ใช้ได้แบบออฟไลน์" once a service worker controls the page and its cache exists, else what to do).
+Left as is: the one-shot answer shows both ดูแผนที่ and the "shoot again" advice, because a wide circle on a map is still useful.
+
+**D48. How the videos are made.** The film is rendered frame by frame from its own clock (exact 30 fps). The step view and the
+demo are recorded in real time. Playwright's `recordVideo`, and Chrome's screencast of an emulated 2× phone, both give CSS-size
+frames (393 × 659), so `shots/screencast.cjs` makes the browser window itself the phone (`--force-device-scale-factor=2`, a
+393 × 659 window) and records the screencast at 786 × 1318, then ffmpeg holds each frame until the next to make 30 fps.
+Headless Chromium on a shared 4-core machine: a stutter in these says nothing about an iPhone (T13).
