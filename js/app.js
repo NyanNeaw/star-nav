@@ -9,10 +9,11 @@ import { upFromOrientation, axisAltitude } from './locate.js';
 import { renderHand } from './handview.js';
 import { loadPlaces, nearestPlace, gc } from './map.js';
 import * as store from './store.js';
+import * as compass from './compass.js';
 
 /* What is built so far. The method view, the demo and the map switch on in
    later commits; until then the answer screen works without them. */
-export const FEATURES = { method: true, map: false, demo: true };
+export const FEATURES = { method: true, map: true, demo: true };
 
 /* ------------------------------------------------------------ worker */
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -168,7 +169,7 @@ async function shoot() {
     status('stSolving');
     const res = await call('photo', { lum: shot.lum.buffer, w: shot.w, h: shot.h, utcMs: shot.utcMs, upDev: shot.upDev, upSource: shot.upSource,
       weather: weather(), dut1: S.dut1, budgetMs: 750, trace: true, kind: 'camera' }, null, [shot.lum.buffer]);
-    solved(res, { source: 'camera', utcMs: shot.utcMs, tzH: phoneTzH(), simulated: SIMFEED, noUp: !shot.upDev });
+    solved(res, { source: 'camera', utcMs: shot.utcMs, tzH: phoneTzH(), simulated: SIMFEED, noUp: !shot.upDev, heading: shot.heading });
   } catch (e) { fail(e); }
   finally { app.busy = false; btn.classList.remove('busy'); btn.disabled = false; $('shutN').textContent = ''; }
 }
@@ -351,7 +352,7 @@ function backToSky() {
 $('ansBack').addEventListener('click', backToSky);
 async function startOver() {
   if (app.shots && !(await ask(t('newQ'), t('newText', { n: app.shots }), t('newGo')))) return;
-  await call('reset');
+  await call('reset'); compass.clearFixes();
   app.shots = 0; app.dirs = [false, false, false, false]; app.photo = null; app.trace = null; app.answer = null;
   app.frame = null; drawFrame(); clearLights();
   if (!sky.stream) startCamera();
@@ -373,6 +374,7 @@ async function solved(res, src) {
   if (!res.session) { status('stNamed', { n: named.length }); renderAnswer({ ...base, kind: 'notilt' }); return; }
   const s = res.session;
   if (src.source === 'camera') {
+    if (src.heading != null && !src.simulated) compass.addFix(res.shot.axisAz, src.heading);   // the stars correct the compass
     app.shots = s.shots; const q = quadrant(res.shot.axisAz); const fresh = !app.dirs[q]; app.dirs[q] = true; renderPips(fresh ? q : -1);
   }
   status('stFound');
@@ -458,9 +460,13 @@ async function openMethod() {
   methodMod = methodMod || await import('./method.js');
   methodMod.openMethod(app.trace, { frame: app.frame, places: app.places, onClose: () => {} });
 }
-async function openMap() {
+async function openMap(quiet = false) {
   mapMod = mapMod || await import('./mapscreen.js');
-  mapMod.openMap(app.answer, { places: app.places, back: () => { setScreen('answer'); sheet.show(0); } });
+  const a = app.answer; if (!a || a.lat == null) { toast(t('noMapText')); return; }
+  const k = $('ansHead').querySelector('.k')?.textContent, pl = $('ansPlace')?.textContent;
+  sheet.hide();
+  await mapMod.openMap(a, { quiet, places: app.places, label: pl && !$('ansPlace').classList.contains('small') ? pl : t('youAreHere'),
+    onPin: p => { app.pin = p; }, back: () => { setScreen('answer'); sheet.show(0); } });
 }
 
 /* ------------------------------------------------------------ tools */
@@ -486,7 +492,7 @@ async function runDemo() {
   demoMod.runDemo({
     call, solved, setFrame, status, app, hasMap: () => FEATURES.map,
     async begin() {
-      await call('reset'); clearLights();
+      await call('reset'); clearLights(); compass.clearFixes();
       app.shots = 0; app.dirs = [false, false, false, false]; app.photo = null; app.trace = null; app.answer = null;
       app.busy = true; app.demo = document.body.dataset.cam || 'off'; document.body.dataset.cam = 'demo'; $('shutter').disabled = true; $('empty').hidden = true;
     },
@@ -517,7 +523,7 @@ async function runDemo() {
       return methodMod.playAlone(trace, { frame: app.frame, places: app.places });
     },
     closeFilm() { methodMod && methodMod.closeAll(); },
-    openMap, demoPin: () => mapMod && mapMod.demoPin && mapMod.demoPin(),
+    openMap: () => openMap(true), demoPin: () => mapMod && mapMod.demoPin && mapMod.demoPin(),
   });
 }
 $('emptyDemo').addEventListener('click', () => runDemo());

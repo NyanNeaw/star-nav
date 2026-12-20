@@ -30,8 +30,10 @@ button { background: none; border: 0; cursor: pointer; }
 #photo { opacity: 0; transition: opacity .35s var(--soft); }
 #photo.on { opacity: 1; }
 #lights { pointer-events: none; }
-#mapcv { opacity: 0; pointer-events: none; }
-body[data-screen=map] #mapcv { opacity: 1; pointer-events: auto; }
+#mapcv { opacity: 0; pointer-events: none; transform: scale(.82); transition: opacity .5s var(--soft), transform .6s var(--soft); }
+body[data-screen=map] #mapcv { opacity: 1; pointer-events: auto; transform: none; }
+/* the sky becomes the map: the picture dives past you as the ground comes up */
+body[data-screen=map] .media { transform: scale(2.4); opacity: 0; transition: transform .6s var(--soft), opacity .45s var(--soft); }
 body[data-screen=map] #video, body[data-screen=map] #photo, body[data-screen=map] #lights { pointer-events: none; }
 #shade { background: var(--bg); opacity: 0; transition: opacity .4s var(--soft); pointer-events: none; }
 body[data-screen=answer] #shade { opacity: .38; }
@@ -199,7 +201,7 @@ body[data-screen=map] #skyhud, body[data-screen=map] #sheet { display: none; }
 .mapcard .big small { font-size: 14px; color: var(--dim); font-family: var(--font); }
 .arrowdial { width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; flex: none; position: relative; }
 .arrowdial svg { width: 34px; height: 34px; fill: var(--acc); stroke: none; transition: transform .12s linear; }
-.arrowdial small { position: absolute; bottom: -17px; font: 500 11px var(--mono); color: var(--dim); white-space: nowrap; }
+.arrowdial small { position: absolute; bottom: -9px; background: var(--sheet); padding: 0 4px; font: 500 11px var(--mono); color: var(--dim); white-space: nowrap; }
 .osm { position: absolute; left: 14px; bottom: calc(var(--safe-b) + 6px); font-size: 10.5px; color: #868c94; background: rgba(8, 9, 11, .7); padding: 1px 6px; border-radius: 6px; }
 .maphint { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--safe-t) + 70px); white-space: nowrap; }
 
@@ -292,3 +294,19 @@ body[data-cam=off][data-screen=sky] #shutter, body[data-cam=off][data-screen=sky
 .demobar .tag { border: 0; padding: 0; font-size: 13px; }
 .demobar .rb { width: 34px; height: 34px; }
 #filmRoot.open ~ .demobar { display: none; }   /* the film carries its own simulated tag and close button */
+
+/* ---------------------------------------------------------------- map card */
+.mapcard .mc-t { flex: 1; min-width: 0; }
+.mapcard .nm { font-size: 18px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mapcard .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapcard .big { text-align: right; line-height: 1.1; font-size: 24px; }
+.mapcard .big .pm { display: block; font: 500 13px var(--mono); color: var(--dim); }
+.mapcard.inside .big { color: var(--acc); font-size: 20px; }
+.mapcard .x { position: absolute; top: -14px; right: -6px; width: 32px; height: 32px; }
+.mapcard .x svg { width: 16px; height: 16px; }
+.arrowdial.north { border-style: dashed; }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--acc); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#mapRead .tag { font-size: 11.5px; padding: 0 6px; margin-right: 4px; vertical-align: 1px; }
+#mapRead { gap: 8px; padding: 8px 12px; }
+#mapRead b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#mapRead .mono { flex: none; }

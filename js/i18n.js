@@ -29,9 +29,9 @@ const S = {
     tooFew: 'เจอจุดสว่าง {n} จุด แต่ยังจับคู่กับแผนที่ดาวไม่ได้', tooFewText: 'ต้องเห็นดาวอย่างน้อยราว 8 ดวง ลองถ่ายตรงที่ฟ้ามืดกว่านี้',
     // map
     back: 'กลับ', northUp: 'ทิศเหนืออยู่ด้านบน', compassOn: 'หมุนตามเข็มทิศ', youAreHere: 'คุณอยู่ในวงนี้',
-    tapMap: 'แตะแผนที่เพื่อปักหมุด', pinAway: '{d}', pinDir: 'ทิศ {b}° ({dir})', alreadyThere: 'คุณอาจอยู่ที่นั่นแล้ว',
+    tapMap: 'แตะแผนที่เพื่อปักหมุด', pinAway: '{d}', pinDir: '{b}° {dir}', alreadyThere: 'คุณอาจอยู่ที่นั่นแล้ว',
     compassFix: 'เข็มทิศแก้ด้วยดาวแล้ว', compassRaw: 'เข็มทิศของเครื่อง', compassNone: 'ไม่มีเข็มทิศ: ทิศเหนืออยู่ด้านบน', osm: '© OpenStreetMap contributors',
-    noMap: 'ยังไม่มีตำแหน่ง', noMapText: 'ถ่ายฟ้าก่อน แล้วจะเห็นตัวเองบนแผนที่', mapLoading: 'กำลังโหลดแผนที่',
+    noMap: 'ยังไม่มีตำแหน่ง', noMapText: 'ถ่ายฟ้าก่อน แล้วจะเห็นตัวเองบนแผนที่', mapLoading: 'กำลังโหลดแผนที่', mapFailed: 'เปิดแผนที่ไม่ได้ ลองโหลดหน้าใหม่ตอนมีเน็ตหนึ่งครั้ง', nearPlace: 'ห่าง {n} {d}', within: 'ในวง', removePin: 'เอาหมุดออก', nShort: 'น. ขึ้น', compassAsk: 'เปิดเข็มทิศ',
     // tools
     toolsTitle: 'เครื่องมือ', tPhoto: 'เปิดรูปที่ถ่ายไว้', tPhotoSub: 'รูปจากแอปกล้อง ใช้เลนส์ 1×',
     tAngles: 'ใส่มุมดาวเอง', tAnglesSub: 'วัดมุมเงยของดาว 2 ดวงขึ้นไป', tHand: 'คิดด้วยมือ', tHandSub: 'ทุกขั้นด้วยเครื่องคิดเลขวิทยาศาสตร์',
@@ -94,9 +94,9 @@ const S = {
     namedStars: '{n} stars named', noStars: 'No stars found in this picture', noStarsText: 'Aim at clear sky away from clouds and lights, use the 1× lens and hold still for 3 s',
     tooFew: '{n} bright spots found, but they don’t match the star map yet', tooFewText: 'About 8 stars are needed. Try a darker part of the sky',
     back: 'Back', northUp: 'North is up', compassOn: 'Turning with the compass', youAreHere: 'You are in this circle',
-    tapMap: 'Tap the map to drop a pin', pinAway: '{d}', pinDir: '{b}° ({dir})', alreadyThere: 'You may already be there',
+    tapMap: 'Tap the map to drop a pin', pinAway: '{d}', pinDir: '{b}° {dir}', alreadyThere: 'You may already be there',
     compassFix: 'Compass corrected by the stars', compassRaw: 'Phone compass', compassNone: 'No compass: north is up', osm: '© OpenStreetMap contributors',
-    noMap: 'No position yet', noMapText: 'Shoot the sky first, then you’ll see yourself on the map', mapLoading: 'Loading the map',
+    noMap: 'No position yet', noMapText: 'Shoot the sky first, then you’ll see yourself on the map', mapLoading: 'Loading the map', mapFailed: 'The map didn’t open. Reload once while online', nearPlace: '{d} from {n}', within: 'within', removePin: 'Remove the pin', nShort: 'N up', compassAsk: 'Use the compass',
     toolsTitle: 'Tools', tPhoto: 'Open a photo', tPhotoSub: 'From the Camera app, 1× lens',
     tAngles: 'Type star angles', tAnglesSub: 'Altitudes of 2 or more stars', tHand: 'By hand', tHandSub: 'Every step on a scientific calculator',
     tSim: 'Simulated accuracy', tSimSub: 'Change the errors and see the result', tSaved: 'Saved results', tSavedSub: 'Open them again, offline',

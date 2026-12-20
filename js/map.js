@@ -128,8 +128,8 @@ export class MapView {
   }
   resize() {
     if (this.fixed) { this.w = this.fixed.w; this.h = this.fixed.h; this.dpr = this.fixed.dpr || 1; this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr); return; }
-    const r = this.cv.getBoundingClientRect();
-    this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
+    // the layout size, not getBoundingClientRect: that one includes CSS transforms (the map scales in)
+    this.w = Math.max(1, this.cv.clientWidth); this.h = Math.max(1, this.cv.clientHeight);
     this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr);
   }
   get scale() { return 256 * 2 ** this.zoom; }

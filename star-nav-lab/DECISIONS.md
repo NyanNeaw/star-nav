@@ -269,3 +269,22 @@ plays once and closes itself, then the map. This is not the method view autoplay
 Labels: the status chip reads "เดโม (จำลอง)", a bar at the top reads "ข้อมูลจำลอง ไม่ใช่ผลจริง" with a stop button, the answer
 and the film carry the same tag. The displayed sky uses a fixed stretch (the camera's percentile stretch turns the simulated
 horizon glow into grain); the solver gets the raw picture. `star-nav-lab/shots/demo_video.cjs` records it.
+
+**D41. The map.** "ดูแผนที่" is the main button on every answer with a position. The offline OSM map of Thailand
+(`data/map_th.bin`) opens on the error circle: amber outline, 10% fill, its true radius (at least 9 px so it never shrinks to a dot).
+There is no centre dot: the middle of the circle is not more "you" than the rest. A tap drops a pin and opens a card: the nearest
+named place within 3 km (else "x km from the nearest town", else the coordinates), the distance ± the answer's error, the true
+bearing and direction, and an arrow. The dashed line starts at the circle's edge. A pin inside the circle says "คุณอาจอยู่ที่นั่นแล้ว"
+and shows no line. Another tap moves the pin; a drag or pinch never drops one (MapView waits 260 ms to tell a tap from a double tap).
+No directions. The pin is also the destination in the hand method's "how far to" page. The sky becomes the map: the picture scales up
+past the viewer and fades while the map scales in (0.6 s; off with reduced motion). Red mode covers it like everything else.
+`MapView.resize` now uses the layout size, not `getBoundingClientRect`, which included the entry transform and put taps 18% off.
+
+**D42. The arrow and its ±.** The arrow shows true bearing minus where the phone points. Every real camera shot records the compass
+heading over its 3 s (circular mean) beside the camera axis' true azimuth from the stars; their mean difference corrects magnetic
+declination and the phone's own compass error together ("เข็มทิศแก้ด้วยดาวแล้ว", ± = the spread of those differences, at least 2°).
+Without a star fix the heading is corrected by the World Magnetic Model 2025 declination (a 2° table over Thailand for 2027.0,
+`build/build_decl.py`; −1.9° to +0.1°, Loei −0.97°), with ± the phone's accuracy reading or 15° when it gives none. With no compass the
+dial is dashed, labelled "น. ขึ้น", and the arrow shows the bearing with north up; on iOS a "เปิดเข็มทิศ" link asks for permission.
+Simulated shots never feed the correction. Whether iOS reports the same heading reference with the phone held up at the sky and held
+flat, which the star fix assumes, needs a real iPhone (TESTS.md T14).
