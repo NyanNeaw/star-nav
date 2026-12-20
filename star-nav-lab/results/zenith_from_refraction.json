@@ -1,0 +1,23 @@
+{
+ "note": "Fisher-information bound from photo 1 real star layout; refraction model 58.3\" tan z; unknowns: rotation, focal length, k1, zenith",
+ "photo": "1000025151.jpg",
+ "stars": 95,
+ "zenithFromAxisDeg": 3.26,
+ "rows": [
+  {
+   "centroidSigmaPx": 0.84,
+   "zenithSigmaDeg": 156.5,
+   "groundSigmaKm": 17402
+  },
+  {
+   "centroidSigmaPx": 0.15,
+   "zenithSigmaDeg": 27.9,
+   "groundSigmaKm": 3107
+  },
+  {
+   "centroidSigmaPx": 0.05,
+   "zenithSigmaDeg": 9.3,
+   "groundSigmaKm": 1036
+  }
+ ]
+}
