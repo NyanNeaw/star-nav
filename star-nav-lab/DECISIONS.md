@@ -259,3 +259,13 @@ looks like the picture is just moved around. To switch, set `localStorage['starn
 **D39. What is enlarged, and by how much, always labelled with the real value.** The lens bend (×20, real k1 shown), the pixel errors
 (×40, real RMS counts down), refraction (×120, the real arcseconds and altitude of the lowest star), polar motion and the gravity
 tilt (shown as real metres). Every star, triangle, angle and number comes from the trace of that picture.
+
+**D40. The demo is the real pipeline on simulated pictures, and says so on every screen.** "ดูเดโม (จำลอง)" sits on the no-camera
+screen (where judges indoors land) and in Tools. One tap: the worker draws four SIMULATED skies over Loei (15 Jan 2026, 21:30,
+the phone facing S, W, N, E with a known tilt-sensor error of 0.55° and −0.4°); each goes through the same detector, plate solve
+and session solve as a camera shot, with the shutter countdown, the tilt tape and the direction pips. The answer tightens
+±111 km → ±7.9 km → ±1.6 km → ±1.3 km (about 170 m from the place the sky was drawn for). Then the film of the last picture
+plays once and closes itself, then the map. This is not the method view autoplaying: the judge asked for the whole story.
+Labels: the status chip reads "เดโม (จำลอง)", a bar at the top reads "ข้อมูลจำลอง ไม่ใช่ผลจริง" with a stop button, the answer
+and the film carry the same tag. The displayed sky uses a fixed stretch (the camera's percentile stretch turns the simulated
+horizon glow into grain); the solver gets the raw picture. `star-nav-lab/shots/demo_video.cjs` records it.

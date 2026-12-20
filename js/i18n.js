@@ -12,7 +12,7 @@ const S = {
     dirN: 'เหนือ', dirE: 'ตะวันออก', dirS: 'ใต้', dirW: 'ตะวันตก', dirNE: 'ตะวันออกเฉียงเหนือ', dirSE: 'ตะวันออกเฉียงใต้', dirSW: 'ตะวันตกเฉียงใต้', dirNW: 'ตะวันตกเฉียงเหนือ',
     pipN: 'น', pipE: 'อ', pipS: 'ต', pipW: 'ตก',
     noCamTitle: 'เปิดกล้องไม่ได้', noCamText: 'อนุญาตให้ Safari ใช้กล้อง: การตั้งค่า › Safari › กล้อง แล้วเปิดหน้านี้ใหม่ หรือใช้รูปที่ถ่ายไว้แล้ว',
-    noCamTry: 'ลองอีกครั้ง', tryDemo: 'ดูเดโม',
+    noCamTry: 'ลองอีกครั้ง', tryDemo: 'ดูเดโม (จำลอง)', demoStop: 'หยุดเดโม', demoStopped: 'หยุดเดโมแล้ว', demoDone: 'จบเดโม ผลทั้งหมดเป็นข้อมูลจำลอง', demoFailed: 'เดโมสะดุด ลองใหม่จากเครื่องมือ',
     motionTitle: 'อ่านความเอียงไม่ได้', motionText: 'ไม่มีความเอียงก็บอกชื่อดาวได้ แต่บอกตำแหน่งไม่ได้ อนุญาต "การเคลื่อนไหวและการวางแนว" ให้ Safari แล้วลองใหม่',
     // answer
     nearYou: 'คุณอยู่ใกล้', around: 'คุณอยู่แถว', tooWide: 'ยังบอกชื่อที่ไม่ได้', tooWideSub: 'ความคลาดยังกว้างเกินกว่าจะบอกว่าใกล้ที่ไหน',
@@ -79,7 +79,7 @@ const S = {
     dirN: 'north', dirE: 'east', dirS: 'south', dirW: 'west', dirNE: 'north-east', dirSE: 'south-east', dirSW: 'south-west', dirNW: 'north-west',
     pipN: 'N', pipE: 'E', pipS: 'S', pipW: 'W',
     noCamTitle: 'The camera won’t open', noCamText: 'Let Safari use the camera: Settings › Safari › Camera, then reopen this page. Or use a photo you already took.',
-    noCamTry: 'Try again', tryDemo: 'Watch the demo',
+    noCamTry: 'Try again', tryDemo: 'Watch the demo (simulated)', demoStop: 'Stop the demo', demoStopped: 'Demo stopped', demoDone: 'Demo over. Every result in it was simulated', demoFailed: 'The demo stopped. Start it again from Tools',
     motionTitle: 'No tilt reading', motionText: 'Without the tilt the app can name stars but can’t place you. Allow “Motion & Orientation” for Safari and try again.',
     nearYou: 'You are near', around: 'You are around', tooWide: 'Too uncertain to name a place', tooWideSub: 'The error is still too wide to say what you are near',
     outside: 'Outside the map of Thailand', outsideSub: 'The offline map covers Thailand only. Your coordinates are below',

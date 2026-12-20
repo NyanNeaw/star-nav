@@ -48,9 +48,10 @@ body[data-screen=answer] #shade { opacity: .38; }
 .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .hud > * { pointer-events: auto; }
 .top { position: absolute; top: calc(var(--safe-t) + 10px); left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.read { background: rgba(8, 9, 11, .82); border: 1px solid var(--line); border-radius: 22px; padding: 8px 15px; display: flex; gap: 12px; align-items: baseline; font-size: 15px; min-height: 40px; max-width: 70vw; white-space: nowrap; overflow: hidden; }
+.read { background: rgba(8, 9, 11, .82); border: 1px solid var(--line); border-radius: 22px; padding: 8px 15px; display: flex; gap: 12px; align-items: baseline; font-size: 15px; min-height: 40px; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; }
+.read b { flex: none; }
 .read b { font-weight: 600; }
-.read .mono { font-size: 13.5px; color: var(--dim); }
+.read .mono { font-size: 13.5px; color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .read.sim b { color: var(--acc); }
 .rb { width: 50px; height: 50px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; color: var(--ink); border: 1px solid var(--line); transition: transform .07s; flex: none; }
 .rb:active { transform: scale(.9); }
@@ -283,3 +284,11 @@ body[data-cam=off][data-screen=sky] #shutter, body[data-cam=off][data-screen=sky
 .sv-rows .fact { padding: 9px 0; } .sv-rows .fact b { font-size: 14px; }
 .sv-nav { display: flex; gap: 10px; padding: 10px 16px calc(var(--safe-b) + 14px); }
 .sv-nav .btn { flex: 1; }
+
+/* ---------------------------------------------------------------- demo */
+#empty .link { margin-top: 18px; background: none; border: 0; color: var(--dim); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; padding: 10px; cursor: pointer; }
+.demobar { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); top: calc(74px + env(safe-area-inset-top, 0px)); white-space: nowrap;
+  display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 22px; padding: 4px 4px 4px 12px; }
+.demobar .tag { border: 0; padding: 0; font-size: 13px; }
+.demobar .rb { width: 34px; height: 34px; }
+#filmRoot.open ~ .demobar { display: none; }   /* the film carries its own simulated tag and close button */

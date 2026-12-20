@@ -12,7 +12,7 @@ import * as store from './store.js';
 
 /* What is built so far. The method view, the demo and the map switch on in
    later commits; until then the answer screen works without them. */
-export const FEATURES = { method: true, map: false, demo: false };
+export const FEATURES = { method: true, map: false, demo: true };
 
 /* ------------------------------------------------------------ worker */
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -80,10 +80,10 @@ function drawFrame() {
 function setFrame(canvas) { app.frame = canvas; if (canvas) $('empty').hidden = true; drawFrame(); }
 
 /* the stacked camera frames as a picture: stretched so stars show */
-function lumToCanvas(lum, w, h) {
+function lumToCanvas(lum, w, h, fixed = null) {
   const sample = []; for (let i = 0; i < lum.length; i += 97) sample.push(lum[i]);
   sample.sort((a, b) => a - b);
-  const lo = sample[Math.floor(sample.length * 0.85)], hi = Math.max(lo + 4, sample[Math.floor(sample.length * 0.999)]);
+  const lo = fixed ? fixed[0] : sample[Math.floor(sample.length * 0.85)], hi = fixed ? fixed[1] : Math.max(lo + 4, sample[Math.floor(sample.length * 0.999)]);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), im = g.createImageData(w, h), d = im.data;
   for (let i = 0, j = 0; i < lum.length; i++, j += 4) {
@@ -479,7 +479,48 @@ function renderTools() {
 }
 $('toolsBtn').addEventListener('click', () => { renderTools(); app.prev = app.screen; setScreen('tools'); tools.show(0); });
 $('shade').addEventListener('click', () => { if (app.screen === 'tools') tools.hide(); });
-async function runDemo() { const m = await import('./demo.js'); m.runDemo({ call, solved, setFrame, status, app }); }
+/* the demo for judges: everything it shows is SIMULATED and says so (demo.js) */
+let demoMod = null;
+async function runDemo() {
+  demoMod = demoMod || await import('./demo.js');
+  demoMod.runDemo({
+    call, solved, setFrame, status, app, hasMap: () => FEATURES.map,
+    async begin() {
+      await call('reset'); clearLights();
+      app.shots = 0; app.dirs = [false, false, false, false]; app.photo = null; app.trace = null; app.answer = null;
+      app.busy = true; app.demo = document.body.dataset.cam || 'off'; document.body.dataset.cam = 'demo'; $('shutter').disabled = true; $('empty').hidden = true;
+    },
+    end() { app.busy = false; document.body.dataset.cam = app.demo; app.demo = false; $('shutter').disabled = !sky.stream; if (app.screen === 'sky' && !sky.stream && !app.frame) $('empty').hidden = false; },
+    stretch(rgba, w, h) {   // shown the way a camera frame is shown; the solver gets the raw picture
+      const lum = new Float32Array(w * h);
+      for (let i = 0, j = 0; i < lum.length; i++, j += 4) lum[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
+      return lumToCanvas(lum, w, h, [12, 200]);
+    },
+    toSky() { if (app.screen !== 'sky') { sheet.hide(); setScreen('sky'); } clearLights(); renderPips(); },
+    aim(alt, az) { renderTape(alt); status('stDemo', null, t('facing', { d: dirName(az) }), true); },
+    countdown(secs) {
+      const btn = $('shutter'), ring = btn.querySelector('.prog circle');
+      btn.classList.add('busy');
+      return new Promise(res => {
+        const t0 = performance.now();
+        const step = now => {
+          const left = Math.max(0, secs - (now - t0) / 1000);
+          $('shutN').textContent = Math.ceil(left) || ''; ring.style.strokeDashoffset = String(260 * left / secs);
+          if (left > 0 && app.demo) requestAnimationFrame(step);
+          else { btn.classList.remove('busy'); $('shutN').textContent = ''; ring.style.strokeDashoffset = '260'; res(); }
+        };
+        requestAnimationFrame(step);
+      });
+    },
+    async film(trace) {
+      methodMod = methodMod || await import('./method.js');
+      return methodMod.playAlone(trace, { frame: app.frame, places: app.places });
+    },
+    closeFilm() { methodMod && methodMod.closeAll(); },
+    openMap, demoPin: () => mapMod && mapMod.demoPin && mapMod.demoPin(),
+  });
+}
+$('emptyDemo').addEventListener('click', () => runDemo());
 
 /* ------------------------------------------------------------ panels */
 let panelKind = null;

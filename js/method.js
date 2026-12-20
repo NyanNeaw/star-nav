@@ -53,7 +53,21 @@ export async function makeFilm(canvas, trace, ctx, opts = {}) {
   return f;
 }
 
-async function playFilm(trace, ctx, close) {
+/* The demo plays the film on its own (the judge tapped "the whole story");
+   it closes itself at the end and resolves. */
+let closer = null;
+export function playAlone(trace, ctx = {}) {
+  return new Promise(res => {
+    const root = $('filmRoot');
+    root.className = 'method open';
+    const close = () => { stop(); root.className = 'method'; root.innerHTML = ''; closer = null; res(); };
+    closer = close;
+    playFilm(trace, ctx, close, { auto: true });
+  });
+}
+export function closeAll() { if (closer) closer(); }
+
+async function playFilm(trace, ctx, close, o = {}) {
   const root = $('filmRoot');
   root.innerHTML = `<canvas class="fcv"></canvas>
     <div class="fctl">
@@ -70,7 +84,7 @@ async function playFilm(trace, ctx, close) {
     if (film !== F) return;
     if (!paused) at = (now - t0) / 1000;
     F.seek(at); bar.style.width = `${100 * Math.min(1, at / F.duration)}%`;
-    if (at >= F.duration) { root.querySelector('.fend').hidden = false; return; }
+    if (at >= F.duration) { if (o.auto) setTimeout(() => film === F && close(), 1200); else root.querySelector('.fend').hidden = false; return; }
     raf = requestAnimationFrame(tick);
   };
   pp.onclick = () => {
