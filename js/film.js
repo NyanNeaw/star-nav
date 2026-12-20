@@ -586,12 +586,10 @@ export class Film {
     const pxkm = view ? view.pxPerKm(fin.lat) : 1;
     // each shot's own answer, and the shared answer shrinking as shots are added
     const k = seg(p, 0.25, 0.9), n = Math.max(1, Math.ceil(k * pre.length));
-    ss.shots.slice(0, n).forEach((q, i) => { const s = toS(q.lat, q.lon); g.fillStyle = DIM; g.beginPath(); g.arc(s[0], s[1], 3.5, 0, 7); g.fill(); });
+    ss.shots.slice(0, n).forEach((q, i) => { const s = toS(q.lat, q.lon); g.strokeStyle = DIM; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], 4, 0, 7); g.stroke(); });   // each shot alone: a small ring
     const cur = pre[n - 1], s = toS(cur.lat, cur.lon), r = cur.sigmaKm * pxkm;
     g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
     g.beginPath(); g.arc(s[0], s[1], Math.max(4, r), 0, 7); g.fill(); g.stroke();
-    g.fillStyle = ACC; g.beginPath(); g.arc(s[0], s[1], 3, 0, 7); g.fill();
-    g.font = '500 12px "Plex Mono", monospace'; g.fillStyle = INK; g.textBaseline = 'middle';
     if (mv) { g.fillStyle = 'rgba(8,9,11,.7)'; g.fillRect(8, this.h - 22, 160, 16); g.fillStyle = '#8a9098'; g.font = '10px Anuphan, sans-serif'; g.fillText('© OpenStreetMap contributors', 12, this.h - 14); }
   }
 

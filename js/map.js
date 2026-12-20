@@ -47,7 +47,16 @@ export async function loadMap(url) {
         }
         rings.push(pts);
       }
-      feats.push({ rings, bb: [x0, y0, x1, y1] });
+      if (kind === 0 && rings.some(r => r.length > 128)) {
+        // long lines (the border is one line of ~9,000 points) are cut into pieces of 64 points,
+        // so the parts off screen are skipped and dashes are worked out only where they are seen
+        for (const r of rings) for (let a = 0; a < r.length / 2 - 1; a += 63) {
+          const piece = r.slice(2 * a, 2 * Math.min(r.length / 2, a + 64));
+          let u0 = 1, v0 = 1, u1 = 0, v1 = 0;
+          for (let k = 0; k < piece.length; k += 2) { u0 = Math.min(u0, piece[k]); u1 = Math.max(u1, piece[k]); v0 = Math.min(v0, piece[k + 1]); v1 = Math.max(v1, piece[k + 1]); }
+          feats.push({ rings: [piece], bb: [u0, v0, u1, v1] });
+        }
+      } else feats.push({ rings, bb: [x0, y0, x1, y1] });
     }
     off += nb;
     layers.push({ kind, zc, style, feats });
@@ -110,6 +119,29 @@ export const MAP_STYLE = {
   label: '#c9ced4', labelDim: '#8a9098', halo: '#06080b', font: 'Anuphan, system-ui, sans-serif',
 };
 
+/* ------------------------------------------------------------ fast drawing
+   Each layer is cut into chunks of 1/256 of the Mercator square (about
+   150 km); each chunk's features become one Path2D, stored relative to the
+   chunk's corner so single-precision coordinates stay exact to 0.01 px. */
+const FAST = typeof Path2D !== 'undefined' && !globalThis.__slowMap;
+const CS = 1 / 256;
+function chunks(L) {
+  const m = new Map();
+  for (const f of L.feats) {
+    const key = Math.floor(f.bb[0] / CS) * 4096 + Math.floor(f.bb[1] / CS);
+    let c = m.get(key);
+    if (!c) { c = { ox: Math.floor(f.bb[0] / CS) * CS, oy: Math.floor(f.bb[1] / CS) * CS, path: new Path2D(), bb: [1, 1, 0, 0] }; m.set(key, c); }
+    for (const r of f.rings) {
+      const n = r.length / 2;
+      c.path.moveTo(r[0] - c.ox, r[1] - c.oy);
+      for (let k = 1; k < n; k++) c.path.lineTo(r[2 * k] - c.ox, r[2 * k + 1] - c.oy);
+      if (L.kind === 1) c.path.closePath();
+    }
+    c.bb = [Math.min(c.bb[0], f.bb[0]), Math.min(c.bb[1], f.bb[1]), Math.max(c.bb[2], f.bb[2]), Math.max(c.bb[3], f.bb[3])];
+  }
+  return [...m.values()];
+}
+
 /* ------------------------------------------------------------ the view */
 export class MapView {
   constructor(canvas, data, places, opts = {}) {
@@ -119,9 +151,12 @@ export class MapView {
     this.center = merc(101.0, 13.5); this.zoom = 5.3;
     this.overlay = null;          // (g, view) => void, drawn after the map
     this.onTap = null; this.onMove = null;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);   // 2× is sharp for lines and labels and draws in about half the time of 3×
     this._raf = 0;
     this.fixed = opts.size || null;   // {w, h}: an offscreen view (the film draws it), no resize watching
+    this.lite = !!opts.lite;
+    // build the native paths now, not on the first frame that needs them
+    if (FAST) { const warm = () => this.data.layers.forEach(L => { L._ch = L._ch || chunks(L); }); if (this.fixed) warm(); else setTimeout(warm, 0); }
     this.resize();
     if (opts.interactive !== false) this._gestures();
     if (!this.fixed) new ResizeObserver(() => { this.resize(); this.draw(); }).observe(canvas);
@@ -146,9 +181,30 @@ export class MapView {
     this.zoom = Math.max(4.5, Math.min(16, Math.log2(want * 40075.017 * Math.cos(lat * Math.PI / 180) / 256)));
     this.center = merc(lon, lat); this.request();
   }
-  request() { if (!this._raf) this._raf = requestAnimationFrame(() => { this._raf = 0; this.draw(); }); }
+  request() { if (!this._raf) this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._snap && this._lastMs > 10) this._moveSnap(); else this.draw(); }); }
+  /* while a finger is down: if a full drawing is slow, move a snapshot instead, and draw it sharp when the finger lifts */
+  _grab() {
+    if (this.fixed) return;
+    const c = this._snapCv || (this._snapCv = document.createElement('canvas'));
+    c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d').drawImage(this.cv, 0, 0);
+    this._snap = { c: this.center.slice(), z: this.zoom, cv: c };
+  }
+  _release() { if (this._snap) { this._snap = null; this.request(); } }
+  _moveSnap() {
+    const g = this.g, d = this.dpr, sn = this._snap, k = 2 ** (this.zoom - sn.z), s0 = 256 * 2 ** sn.z;
+    g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = this.style.sea; g.fillRect(0, 0, this.w, this.h);
+    const tx = this.w / 2 - k * this.w / 2 + k * (sn.c[0] - this.center[0]) * s0, ty = this.h / 2 - k * this.h / 2 + k * (sn.c[1] - this.center[1]) * s0;
+    g.setTransform(d * k, 0, 0, d * k, d * tx, d * ty); g.drawImage(sn.cv, 0, 0, this.w, this.h);
+    g.setTransform(d, 0, 0, d, 0, 0);
+    if (this.overlay) this.overlay(g, this);
+  }
 
   draw() {
+    const t0 = performance.now();
+    this._draw();
+    this._lastMs = performance.now() - t0;
+  }
+  _draw() {
     const g = this.g, S = this.style, s = this.scale;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.fillStyle = S.sea; g.fillRect(0, 0, this.w, this.h);
@@ -168,8 +224,29 @@ export class MapView {
     const visible = f => !(f.bb[2] < vx0 || f.bb[0] > vx1 || f.bb[3] < vy0 || f.bb[1] > vy1);
     // a feature smaller than a pixel is skipped
     const big = f => (f.bb[2] - f.bb[0] + f.bb[3] - f.bb[1]) * s > 1.2;
+    const d = this.dpr;
     for (const L of this.data.layers) {
       if (this.zoom < ZC[L.zc]) continue;
+      if (L.kind === 0 && L.style === 5 && this.zoom < 8.5) continue;          // minor roads: from zoom 8.5
+      if (this.lite && L.kind === 0 && (L.style >= 5)) continue;                 // a backdrop (the film): main roads only
+      if (FAST && (L.kind === 1 || this.zoom >= 9)) {   // lines below zoom 9 go through the loop below: it skips points closer than 0.6 px
+        // native paths built once per chunk, drawn through a transform: the per-point work stays out of JavaScript
+        const ch = L._ch || (L._ch = chunks(L));
+        const lw = L.kind === 1 ? 0 : L.style === 1 ? 1.2 : L.style === 7 ? 1 : (S.roads[L.style] || ['#444', 1])[1] * Math.max(0.7, Math.min(2, (this.zoom - 5) / 4));
+        if (L.kind === 1) g.fillStyle = L.style === 0 ? S.land : S.water;
+        else {
+          g.strokeStyle = L.style === 1 ? S.border : L.style === 7 ? S.rail : (S.roads[L.style] || ['#444', 1])[0];
+          g.lineWidth = lw / s; g.setLineDash(L.style === 1 ? [5 / s, 3 / s] : L.style === 7 ? [2 / s, 3 / s] : []);
+          g.lineJoin = 'round'; g.lineCap = 'round';
+        }
+        for (const c of ch) {
+          if (c.bb[2] < vx0 || c.bb[0] > vx1 || c.bb[3] < vy0 || c.bb[1] > vy1) continue;
+          g.setTransform(d * s, 0, 0, d * s, d * ((c.ox - cx) * s + ox), d * ((c.oy - cy) * s + oy));
+          if (L.kind === 1) g.fill(c.path, 'evenodd'); else g.stroke(c.path);
+        }
+        g.setLineDash([]); g.setTransform(d, 0, 0, d, 0, 0);
+        continue;
+      }
       g.beginPath();
       if (L.kind === 1) {
         for (const f of L.feats) if (visible(f) && big(f)) for (const r of f.rings) path(r, true);
@@ -227,7 +304,7 @@ export class MapView {
     cv.addEventListener('pointerdown', e => {
       cv.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, [e.offsetX, e.offsetY]);
-      if (pts.size === 1) { start = { x: e.offsetX, y: e.offsetY, t: performance.now(), c: this.center.slice() }; moved = false; }
+      if (pts.size === 1) { start = { x: e.offsetX, y: e.offsetY, t: performance.now(), c: this.center.slice() }; moved = false; this._grab(); }
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.zoom, m: this.toMerc((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; moved = true; }
     });
     cv.addEventListener('pointermove', e => {
@@ -250,6 +327,7 @@ export class MapView {
       pts.delete(e.pointerId);
       if (pts.size === 1) { const [p] = [...pts.values()]; start = { x: p[0], y: p[1], t: performance.now(), c: this.center.slice() }; pinch = null; return; }
       if (pts.size === 0) {
+        this._release();
         const now = performance.now();
         if (!moved && start && now - start.t < 350 && e.type === 'pointerup') {
           if (now - lastTap < 300) { this.zoomAt(e.offsetX, e.offsetY, 1); lastTap = 0; this._cancelTap && clearTimeout(this._cancelTap); return; }

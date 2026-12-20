@@ -309,3 +309,21 @@ the picture centre was computed from an earlier rotation than the solver's final
 showed only the chance for one triangle guess, while the solver decides on that times the number of shapes tried (a row now shows
 log₁₀(P × shapes tried), equal to minus the solver's odds); "this shot φ, λ" is geodetic (after the gravity tilt) while the solver's
 per-shot answer is astronomic: both are now compared with their own counterparts. The maths is unchanged.
+
+**D45. Frame cost, measured, then cut.** `shots/frame_cost.cjs` times one frame at iPhone 15 size in headless Chromium, whose canvas
+draws in software on this 4-core machine (a proxy; T13 is the real iPhone). At first the map took 15 ms per frame at the median
+and up to 73 ms zoomed in, and the film's last step 27 ms. Measured per layer, the cause was the national border: one dashed line of
+8,864 points, dashed along its whole length at street zoom. Changes, none to the data or the maths: long lines are cut into pieces of
+64 points so off-screen parts are skipped; filled layers, and lines from zoom 9, are drawn from native Path2D chunks built once when
+the map loads; minor roads appear from zoom 8.5 (was 7.5); the map and the film draw at 2× on a 3× screen; while a finger is
+down a slow map moves a snapshot and draws sharp when the finger lifts; the film's backdrop map leaves out minor roads and rail.
+Now: map 7.0 ms median, 12.2 ms 95th percentile, 15 ms worst; film 2.1 ms median, 15.2 ms 95th percentile, 23 ms worst (its last
+step, the map dive). `results/frame_cost.json`. The film also draws each shot's own answer as a small ring and no longer puts a dot
+in the middle of the shared circle.
+
+**D46. Tests rerun on this branch.** e2e (60 noise-free frames back to 0.000 m), hand_check, hand_example, hand_cases, dump_engine +
+astropy_check (results files unchanged), smoke, offline, saved_offline, method_values, and all eight ID benchmarks. The no-stars,
+telephoto and video benchmarks gave identical accuracy fields. The five main ones, run all at once on 4 cores, answered about 1%
+fewer frames with the same wrong count (seed 33: 3 wrong, as before): the solver has a time budget per frame. Seed 31 run alone
+answered 2,124 of 2,500 against the stored 2,123, 0 wrong. The stored results (run alone) are kept. First download: 48 files,
+5.18 MB (the limit is 15 MB). Fonts the app does not load moved next to the design mockups that use them; three unused ones deleted.

@@ -45,7 +45,7 @@ export async function makeFilm(canvas, trace, ctx, opts = {}) {
   let map = null;
   if (mapData && trace.session?.final) {
     const cv = document.createElement('canvas');
-    const view = new MapView(cv, mapData, ctx.places || null, { interactive: false, size: { w, h, dpr }, lang: getLang() });
+    const view = new MapView(cv, mapData, ctx.places || null, { interactive: false, size: { w, h, dpr }, lang: getLang(), lite: true });
     map = { cv, view };
   }
   const f = new Film(canvas, trace, ctx.frame || null, { style: opts.style || localStorage.getItem('starnav.filmStyle') || 'dome', calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
