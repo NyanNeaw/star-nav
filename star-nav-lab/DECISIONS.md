@@ -495,3 +495,23 @@ iPhone). Repeated runs on this machine vary by about 30% with no code change, so
 Played live with the resolution drop of D56, the 63 s film ran at 57.9–58.1 frames a second, with 105–124 of about 3,700 frames
 late (3%), mostly at 5–22 s and 51–53 s, and the no-tilt film at 57.6–58.0. Most of this cost is filling pixels on the CPU, which an
 iPhone does on its GPU. Whether it holds 60 there is still T13.
+
+**D61. The step view draws with the film.** ดูทีละขั้น still used the first film's scenes (`js/scenes.js`), with their own look,
+camera and drawings. It now uses the film itself, so both views look like one world. Each step is a stretch of the film,
+played at its own speed, held 1.6 s and looped: for example detect is 4.5–24.5 s (the terrain and the dots) and lock is 34.6–38.6 s.
+With reduced motion the step shows the end of its stretch, still.
+
+The film does not spell out three steps, so for those the view holds one moment and draws an extra in the same world, from the
+solver's own numbers:
+- **Odds**, on the locked catalogue: the pairs the check dropped are crossed out and fall away, then the real P appears, with how
+  many of the picture's dots match. The value is not counted up, so that no frame shows a made-up P.
+- **Lens bend**, on the picture face-on: a grid bent by the solver's real k₁ (×20), and each pair's miss (×40). The label steps
+  through the misses the solver measured, before the first round and after each round, rather than easing between them.
+- **Refraction**, on the dome round the Earth: every star used, moved from where the air shows it (×120) down to where it is,
+  the real value for the lowest star, and the six passes ending on this shot's position.
+
+`film_values.page.js` checks that every step is a stretch of the film and that the extras show the solver's numbers: P, k and n,
+the dropped pairs, each round's miss, the refraction example and the last pass. That brings the film checks to 163, all passing.
+The regional map view now fits the height labels can use, so in the step view's shorter canvas the ±111 km circle and its label
+stay on screen. On a phone held upright the film is unchanged. `js/scenes.js` is removed and the cache is now `starnav-13`.
+The chooser now says the film lasts about a minute, not 40 s.
