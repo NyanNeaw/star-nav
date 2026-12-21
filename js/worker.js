@@ -49,7 +49,7 @@ function photo(m) {
   const tDet = performance.now() - t0;
   const ptrace = m.trace ? {} : undefined;
   const ps = plateSolve(det.stars, m.w, m.h, catalog.index, { budgetMs: m.budgetMs ?? 1000, trace: ptrace });
-  const out = { detected: det.stars.length, detectMs: tDet, ok: ps.ok, w: m.w, h: m.h, imgStars: det.stars.slice(0, 120).map(s => [s.x, s.y, s.flux]) };
+  const out = { detected: det.stars.length, points: det.points, bright: det.bright.map(b => ({ x: b.x, y: b.y, r: b.r })), detectMs: tDet, ok: ps.ok, w: m.w, h: m.h, imgStars: det.stars.slice(0, 120).map(s => [s.x, s.y, s.flux]) };
   if (!ps.ok) return out;
   out.solveMs = ps.ms; out.log10Odds = ps.logOdds; out.rmsPx = ps.rmsPx; out.fovDeg = deg(2 * Math.atan(Math.hypot(m.w, m.h) / 2 / ps.cam.f));
   const ctx = A.makeContext(m.utcMs, eop, m.dut1 != null ? { dut1: m.dut1 } : {});
