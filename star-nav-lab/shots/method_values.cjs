@@ -6,7 +6,9 @@
 //    polar motion from the IERS table, refraction from the engine's formula).
 // B. The steps view is opened for those pictures and the text on screen is
 //    read back and compared with the same numbers (to the digits shown).
-// C. The film's big number at the end of each step, against the same numbers.
+// C. The one-shot film (film_values.page.js): every pixel, star, triangle, angle
+//    and number it draws, worked out again from the pixels, the catalogue and
+//    the solver's answer; its camera speed never jumps; no tilt ends asking.
 // Writes star-nav-lab/results/method_values.json; exits 1 on any mismatch.
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -50,27 +52,14 @@ const URL = process.env.STARNAV_URL || 'http://localhost:8765/star-nav/';
     }, which);
     B.push({ which, ...r });
   }
-  // C: the film's big numbers, read at the end of each step
-  const C = await p.evaluate(async () => {
-    const base = new URL('./', location.href).href;
-    const { makeFilm } = await import(base + 'js/method.js');
-    const { refractionExample } = await import(base + 'js/methoddata.js');
-    const T = window.__mvTraces.four, S = T.solve, z = T.zenith;
-    const f = await makeFilm(document.createElement('canvas'), T, { frame: null, places: null }, { w: 393, h: 659, dpr: 1, calm: true });
-    const want = { light: [S.f], detect: [T.detect.n], rays: [S.hyp.fGuess], triangles: [S.hyp.shapeImg.k1, S.hyp.shapeCat.k1], lock: [S.stages[0].n], odds: [S.logP], distort: [S.rms],
-      gravity: [z.dec], refract: [refractionExample(T).refrAs], earth: [T.time.gastDeg], land: [z.latG, z.lonG], shots: [T.session.prefix.filter(Boolean).at(-1).sigmaKm] };
-    return f.ids.map((id, i) => {
-      const [a, b] = f.span[i]; f.seek(a + (b - a) * 0.97); const text = f.hero(i);
-      const nums = (text.match(/-?\d+(\.\d+)?/g) || []).map(Number), dps = (text.match(/-?\d+(\.\d+)?/g) || []).map(x => (x.split('.')[1] || '').length);
-      const ok = (want[id] || []).every(w => nums.some((n, j) => Math.abs(n - w) <= 0.5 * 10 ** -dps[j] + 1e-9));
-      return { id, text, want: want[id], ok };
-    });
-  });
+  // C: the one-shot film, every value against the solver
+  const C = await p.evaluate(fs.readFileSync(path.join(__dirname, 'film_values.page.js'), 'utf8'));
   const bRows = B.flatMap(x => x.out.filter(o => !o.extra));
-  const res = { checksSolver: A.length, failedSolver: A.filter(c => !c.ok), rowsOnScreen: bRows.length, failedScreen: bRows.filter(o => !o.ok), filmNumbers: C.length, failedFilm: C.filter(c => !c.ok), noTiltEndsAsk: B[1].out.some(o => o.extra), errors };
+  const res = { checksSolver: A.length, failedSolver: A.filter(c => !c.ok), rowsOnScreen: bRows.length, failedScreen: bRows.filter(o => !o.ok), filmChecks: C.length, failedFilm: C.filter(c => !c.ok), noTiltEndsAsk: B[1].out.some(o => o.extra), errors };
   fs.writeFileSync(path.join(__dirname, '../results/method_values.json'), JSON.stringify({ ...res, solver: A, screen: B, film: C }, null, 1));
-  console.log(JSON.stringify({ checksSolver: res.checksSolver, failedSolver: res.failedSolver.length, rowsOnScreen: res.rowsOnScreen, failedScreen: res.failedScreen.length, filmNumbers: res.filmNumbers, failedFilm: res.failedFilm, noTiltEndsAsk: res.noTiltEndsAsk, errors }));
+  console.log(JSON.stringify({ checksSolver: res.checksSolver, failedSolver: res.failedSolver.length, rowsOnScreen: res.rowsOnScreen, failedScreen: res.failedScreen.length, filmChecks: res.filmChecks, failedFilm: res.failedFilm.length, noTiltEndsAsk: res.noTiltEndsAsk, errors }));
   if (res.failedSolver.length) console.log('solver mismatches', JSON.stringify(res.failedSolver.slice(0, 12), null, 1));
+  if (res.failedFilm.length) console.log('film mismatches', JSON.stringify(res.failedFilm.slice(0, 20), null, 1));
   if (res.failedScreen.length) console.log('screen mismatches', JSON.stringify(res.failedScreen.slice(0, 12), null, 1));
   await b.close();
   process.exit(res.failedSolver.length || res.failedScreen.length || res.failedFilm.length || errors.length ? 1 : 0);

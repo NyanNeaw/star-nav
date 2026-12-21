@@ -341,3 +341,98 @@ demo are recorded in real time. Playwright's `recordVideo`, and Chrome's screenc
 frames (393 × 659), so `shots/screencast.cjs` makes the browser window itself the phone (`--force-device-scale-factor=2`, a
 393 × 659 window) and records the screencast at 786 × 1318, then ffmpeg holds each frame until the next to make 30 fps.
 Headless Chromium on a shared 4-core machine: a stutter in these says nothing about an iPhone (T13).
+
+## The one-shot film
+
+**D49. The film is one unbroken shot.** The 40 s cut (scenes, titles, big numbers) read as a slideshow. ดูแบบหนัง is now one
+continuous camera move through one 3D world, 48.6 s with a tilt and 40.5 s without (`js/film.js`). Its eight parts run back to
+back: push into one star (0–4.5 s), its pixels as a height map with the background and the 5σ threshold rising like water
+(4.5–11), the dot sliding to the brightness-weighted centre (11–14), pull out as every detection lights up (14–18), orbit to the
+side as rays run from the photo through the lens to the sky dome (18–22.5), the triangles (22.5–34.4), out until the dome
+surrounds the Earth with gravity and the point overhead (34.4–38.2), the Earth turning to the time of the shot and down into the
+map and the error circle (38.2–48.6). No cuts, title cards, flashes or formulas; the formulas stay in ดูทีละขั้น. The old scenes
+are kept unchanged for the step view (`js/scenes.js`, renamed from `js/film.js`); the coastline loader moved to `js/world.js`.
+
+**D50. One world, and what is not to scale.** The lens is at the origin and the photo sits behind it, as a camera's sensor does
+(0.08 units behind; one pixel is 0.08 / f_guess). Seen from behind, the photo is upright and not mirrored, as when looking through
+the camera, and a dot, the lens and the dot's sky point lie on one line (tested). The dome has radius 1. With a tilt, the world is
+the answer's own horizon frame: up is the zenith the solver found, north is the celestial pole's direction on the horizon. So the
+dome is the real sky over the place. The Earth (radius 0.3) sits under the observer so that the dome surrounds it; it is not to
+scale, and its label says so ("โลก · ไม่ตามสัดส่วน"). The Earth is drawn in the same equatorial frame turned by an angle θ. At
+θ = GAST the zenith point lands exactly on the phone (tested: 4 m on the film's Earth, from the trace's six-decimal zenith vector).
+Brightness is drawn as height, with the brightest pixel 7 pixel-widths tall: an exaggeration, but the labels give the real
+values. Without a tilt there is no horizon, so the dome is drawn around the lens's axis only. Faint possible plumb lines point
+every way, and the film ends asking "ทางไหนคือข้างล่าง?".
+
+**D51. The star's own pixels travel with the answer.** The detector now also returns, for each star, its peak pixel, the centre of
+its last centroid window, and the background and noise there. Its output is otherwise unchanged. The trace keeps a 15 × 15 patch of
+luminance (0.3R + 0.59G + 0.11B, to 0.01) around one star: one the matched triangle used, else the brightest unsaturated one. That
+adds about 1.5 KB to a saved result. Results saved before this have no patch. Their film skips the height map and shows the centre
+dot and its x, y (tested). The raw photo is still never saved.
+
+**D52. The triangle search, shown as the solver did it.** The triangles the film shows failing come from the index bucket the
+solver really looked up (`hyp.box`). Each fails for the reason the solver gave, checked in the solver's order: mirror image,
+shape outside the key tolerance, size outside the focal tolerance, or two more stars that did not land. A first version scaled
+and turned each one onto the photo's triangle, and they all fitted, because they have the same shape. That is not why the solver
+turned them down, so it was dropped. Each is now shown at its own size and turned by its best rotation through the guessed lens.
+A mirror image or a wrong size then visibly cannot fit. The demo shows two mirror images and one at ×2.16. `solve.js` now also
+copies `keyTol` and `fTol` into the trace; the search is unchanged. The right triangle comes in along the solver's own rotation
+I → R0 (126.0° in the demo), of which the last 40° are on screen. Then its scale (×1.034, which is the focal-length correction) is
+shown by changing the lens from the guess to the corrected one. The lock is calm: the corners settle within 1.3 screen px of the
+three stars (the fit's own 2.3 px residual), rings close in, the edges brighten, and "ล็อกแล้ว" fades in. There is no flash or
+shake. Then the whole catalogue turns along the same rotation and on to the final fit R, and the matched stars ring.
+
+**D53. Labels, and the glow.** Labels are small, sit beside what they name with a short leader line, and fade in and out. They are
+placed in order; a later one tries another side rather than cover an earlier one, and one whose anchor has left the screen is not
+drawn. Every number in them comes from `film.facts`, and every label drawn in a sweep of the whole film is checked against the
+solver (D55). Stars have a soft glow and a gentle depth of field (wider and dimmer away from the focus) because the request asked
+for it. This is the one exception to the no-glow rule (D30), and it applies only to the stars in the film. The interface chrome
+stays flat: one accent (amber), no gradients or blur.
+
+**D54. The camera.** Orientation keys (quaternions, sign-fixed) and position keys (target, log distance, field of view) each run
+through a monotone cubic (Fritsch–Carlson). So there is no overshoot, the speed is continuous, and the camera is at rest at the
+start and the end. Zooms pivot about the star, so it drifts smoothly across the frame and never leaves it. The first version
+panned off the star at 14 s, which the stills caught. Tested at 60 frames a second: from one frame to the next, the speed of the
+eye, of its turning and of the zoom changes by at most 2.9%, 1.5% and 2.9% of the film's top speed. The earth view is from the
+north and rises as the Earth turns, so the observer comes round to face the camera. Reduced motion shows one still per part
+(its last moment), crossfading, with no camera move.
+
+**D55. The film checked against the solver.** `shots/film_values.page.js` (run by `method_values.cjs`) makes 98 checks:
+- **The terrain:** the 225 patch heights against the luminance of the same pixels (worst 5·10⁻⁶), and the background, σ,
+  threshold and peak against the detector run again.
+- **The centre:** recomputed as Σ(I−b)·x / Σ(I−b) over its 7 × 7 window.
+- **The detections:** every dot against the detector.
+- **The rays:** the guessed f is one the search tried, and the photo is behind the lens.
+- **The triangle:** its scale from the longest sides of both triangles, and its turn as the angle of R0.
+- **The lock:** each catalogue corner within 2.3 px of its star, and on screen within 1.3 px.
+- **The decoys:** each one's size ratio and reason recomputed, and a mirror image's handedness.
+- **The matches:** every matched pair as drawn against the solver's residual (10⁻⁶ px).
+- **The Earth:** GAST against `makeContext`, the shot time, the zenith RA/Dec, world up against the solver's zenith, and the
+  zenith point landing on the phone at GAST but not before.
+- **The answer:** latitude, longitude, ± and the map centre against the solver, and the map's scale against the film's.
+- **The labels:** every number in every label drawn in a sweep of the whole film, at its shown precision, and every star name from
+  the catalogue.
+- **The film as a whole:** the eight parts back to back, its length, the camera's speed (D54), reduced motion, no-tilt ending on
+  the question with no Earth or map, and a saved result without pixels playing through.
+
+All pass, with the step view's 209 solver values and 101 rows on screen still at 0 mismatches.
+
+**D56. Frame cost, and keeping 60 frames a second.** In headless Chromium (canvas drawn on the CPU, 4 cores; a proxy, T13 is the
+iPhone), the first version took 14.8 ms per frame at the median and 29 ms at the 95th percentile, at 2× resolution.
+
+None of the cuts changes what is shown:
+- each photo triangle draws only its own patch of the picture;
+- the photo is split into fewer pieces when it faces the camera;
+- a halved copy (mip chain) is used when the photo is small, and nearest-neighbour when it is magnified, which shows the pixels as
+  the squares the film wants;
+- fading is a dark fill over the photo's outline, not transparency;
+- the photo is skipped when the sharp crop covers the screen;
+- the coastline is projected once per frame, and points under a pixel apart are skipped;
+- the terrain's colours are computed once, and sides too short to see are skipped.
+
+After the cuts: median 8.3 ms and 95th percentile 21.5 ms at 2× (the terrain and the centroid are the heaviest, p95 21–24 ms), but 3 ms and 11 ms at 1×. So the cost is the number of
+pixels filled. The player therefore lowers the film's resolution when frames come late (5 of the last 30 over 25 ms): 2× to 1.5×
+to 1×, with the map following. Played live this way (`shots/film_play.cjs`), the film ran at 59.3 frames a second with 34 of
+2898 frames late (1.2%, most of them in the first 16 s before the drop to 1.5× takes hold), and the no-tilt film at 58.9, with
+one 283 ms stall. A phone that draws canvas on its GPU should stay at 2×. T13 now also records which
+resolution the film ended at.

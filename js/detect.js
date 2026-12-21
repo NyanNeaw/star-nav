@@ -108,9 +108,9 @@ export function detectStars(img, w, h, opts = {}) {
     }
     if (npix < minPix || npix >= 400) continue;
     // centroid, twice
-    let cx = x0, cy = y0, flux = 0, sxx = 0, syy = 0, sxy = 0;
+    let cx = x0, cy = y0, flux = 0, sxx = 0, syy = 0, sxy = 0, wx = x0, wy = y0;
     for (let pass = 0; pass < 2; pass++) {
-      const ix = Math.round(cx), iy = Math.round(cy);
+      const ix = Math.round(cx), iy = Math.round(cy); wx = ix; wy = iy;
       let sx = 0, sy = 0, sw = 0; sxx = 0; syy = 0; sxy = 0;
       for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
         const xx = ix + dx, yy = iy + dy;
@@ -136,7 +136,8 @@ export function detectStars(img, w, h, opts = {}) {
     const l1 = tr / 2 + disc, l2 = Math.max(tr / 2 - disc, 1e-6);
     const round = Math.sqrt(l2 / l1);
     if (npix > 8 && round < (opts.minRound ?? 0.35)) continue;
-    out.push({ x: cx, y: cy, flux, peak: v - b, npix, round, snr: (v - b) / s, saturated: sat > 0 });
+    // px, py: the peak pixel; wx, wy: the centre of the last centroid window; bg, sg: the background and noise there (for the method film)
+    out.push({ x: cx, y: cy, flux, peak: v - b, npix, round, snr: (v - b) / s, saturated: sat > 0, px: x0, py: y0, wx, wy, bg: b, sg: s });
   }
   out.sort((a, b) => b.flux - a.flux);
   // merge duplicates closer than 3 px (keep the brighter)

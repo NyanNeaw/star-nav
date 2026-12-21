@@ -3,7 +3,7 @@
    Back, next, or jump to any step; closing returns to the answer. */
 import { t, getLang } from './i18n.js';
 import { $, esc, icon, calm } from './ui.js';
-import { makeFilm } from './method.js';
+import { makeScenes } from './method.js';
 
 const fmt = (v, unit, dp) => {
   if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return getLang() === 'th' ? 'ไม่มีข้อมูล' : 'not available';
@@ -21,7 +21,7 @@ export async function openSteps(trace, ctx, close) {
     </div>`;
   const cv = root.querySelector('.sv-cv');
   const box = cv.getBoundingClientRect();
-  const film = await makeFilm(cv, trace, ctx, { w: box.width, h: box.height, top: 0 });
+  const film = await makeScenes(cv, trace, ctx, { w: box.width, h: box.height, top: 0 });
   film.bare = true;
   window.__steps = film;
   const n = film.ids.length;

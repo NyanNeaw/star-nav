@@ -371,7 +371,7 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
           verified++;
           const res = verify(img, R, camH, idx, W, H, opts, hypotheses, falseAlarm);
           if (T && res) res.hyp = { img: iv.slice(), cat: ct.v.slice(), shapeImg: { k1: sh.k1, k2: sh.k2, s1: sh.s1, s2: sh.s2, s3: sh.s3 }, shapeCat: { k1: ct.k1, k2: ct.k2, s3: ct.s3 },
-            scale: sc, fGuess: f, f: camH.f, R0: R, hypotheses, verified, tested: T.recent.slice(), box, triTried: T.triTried };
+            scale: sc, fGuess: f, f: camH.f, R0: R, hypotheses, verified, tested: T.recent.slice(), box, triTried: T.triTried, keyTol, fTol };
           if (res) {
             // A right answer explains most of the bright stars. One that
             // explains few is a poor fit that happened to pass: keep it, but
