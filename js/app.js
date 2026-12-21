@@ -276,12 +276,15 @@ function renderAnswer(a) {
     const btns = [];
     if (primary === 'map' && FEATURES.map) btns.push(`<button class="btn primary" id="aMap">${icon('map')}${esc(t('showMap'))}</button>`);
     if (primary === 'again') btns.push(`<button class="btn primary" id="aAgain">${icon('redo')}${esc(t('shootAgain'))}</button>`);
-    if (FEATURES.method && app.trace && a.kind !== 'nostars') btns.push(`<button class="btn ${btns.length ? 'quiet' : 'primary'}" id="aMethod">${icon('steps')}${esc(t('showMethod'))}</button>`);
+    if (FEATURES.method && app.trace && !['nostars', 'few', 'bright'].includes(a.kind)) btns.push(`<button class="btn ${btns.length ? 'quiet' : 'primary'}" id="aMethod">${icon('steps')}${esc(t('showMethod'))}</button>`);
     if (!btns.length) btns.push(`<button class="btn quiet" id="aBack2">${icon('back')}${esc(t('backToSky'))}</button>`);
     return `<div class="row2">${btns.join('')}</div>`;
   };
-  if (a.kind === 'nostars' || a.kind === 'toofew') {
-    h = `${sim}<div class="place small">${esc(a.kind === 'nostars' ? t('noStars') : t('tooFew', { n: a.detected }))}</div><div class="rel warn">${esc(a.kind === 'nostars' ? t('noStarsText') : t('tooFewText'))}</div>${buttons('again')}`;
+  if (a.kind === 'nostars' || a.kind === 'toofew' || a.kind === 'few' || a.kind === 'bright') {
+    const n = a.points ?? a.detected;
+    const title = { nostars: t('noStars'), toofew: t('tooFew', { n }), few: t('fewStars', { n }), bright: t('glare') }[a.kind];
+    const text = { nostars: t('noStarsText'), toofew: t('tooFewText'), few: t('fewStarsText'), bright: t('glareText', { n }) }[a.kind];
+    h = `${sim}<div class="place small">${esc(title)}</div><div class="rel warn">${esc(text)}</div>${buttons('again')}`;
   } else if (a.kind === 'notime') {
     h = `${sim}<div class="k">${esc(t('namedStars', { n: a.named.length }))}</div><div class="place small">${esc(t('noTimeTitle'))}</div>
       ${timeBox(t('timeMissing'), a.guessUtc, a.tzH)}`;
@@ -387,8 +390,11 @@ async function solved(res, src) {
   const named = (res.matches || []).filter(m => m.confirmed).sort((x, y) => x.mag - y.mag).map(m => m.name);
   const base = { utcMs: src.utcMs, tzH: src.tzH, simulated: !!src.simulated, named, detected: res.detected, noUp: !!src.noUp };
   if (!res.ok) {
-    clearLights(); status(res.detected < 4 ? 'stNoStarsSt' : 'stNoMatch');
-    renderAnswer({ ...base, kind: res.detected < 4 ? 'nostars' : 'toofew' }); return;
+    // why it failed, in the order a person can fix it (D63): glare, too few points, no match
+    const n = res.points ?? res.detected;
+    const kind = res.bright?.length ? 'bright' : n === 0 ? 'nostars' : n < 8 ? 'few' : 'toofew';
+    clearLights(); status({ bright: 'stBright', nostars: 'stNoStarsSt', few: 'stFew', toofew: 'stNoMatch' }[kind]);
+    renderAnswer({ ...base, kind, points: n }); return;
   }
   lightUp(res.matches);
   if (src.noTime) { status('stNamed', { n: named.length }); renderAnswer({ ...base, kind: 'notime', guessUtc: src.utcMs }); return; }

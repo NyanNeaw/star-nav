@@ -1,0 +1,159 @@
+{
+ "checks": 10,
+ "failed": 0,
+ "errors": [],
+ "list": [
+  {
+   "what": "crescent: found as one bright blob",
+   "ok": true,
+   "shown": {
+    "detected": 4,
+    "points": 2,
+    "bright": [
+     {
+      "x": 444.18068535825546,
+      "y": 811.9143302180686,
+      "r": 124.02149852305135
+     }
+    ],
+    "inside": 0,
+    "ok": false,
+    "named": 0
+   }
+  },
+  {
+   "what": "crescent: no star left inside it",
+   "ok": true,
+   "shown": {
+    "detected": 4,
+    "points": 2,
+    "bright": [
+     {
+      "x": 444.18068535825546,
+      "y": 811.9143302180686,
+      "r": 124.02149852305135
+     }
+    ],
+    "inside": 0,
+    "ok": false,
+    "named": 0
+   }
+  },
+  {
+   "what": "crescent: the 2 points are counted as 2",
+   "ok": true,
+   "shown": {
+    "detected": 4,
+    "points": 2,
+    "bright": [
+     {
+      "x": 444.18068535825546,
+      "y": 811.9143302180686,
+      "r": 124.02149852305135
+     }
+    ],
+    "inside": 0,
+    "ok": false,
+    "named": 0
+   }
+  },
+  {
+   "what": "crescent: the answer says the Moon or a light is in the picture",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "state": "stBright",
+    "text": "มีดวงจันทร์หรือแสงไฟในภาพแสงจ้ากลบดาวรอบ ๆ เห็นจุดอื่นแค่ 2 จุด ต้องราว 8 ลองหันไปทางอื่นแล้วถ่ายอีกครั้งถ่ายอีกครั้ง ถ่ายเมื่อ2026-12-21 19:29 UTC+7 เริ่มใหม่",
+    "again": true
+   }
+  },
+  {
+   "what": "crescent: the answer gives the count of other points (2)",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "state": "stBright",
+    "text": "มีดวงจันทร์หรือแสงไฟในภาพแสงจ้ากลบดาวรอบ ๆ เห็นจุดอื่นแค่ 2 จุด ต้องราว 8 ลองหันไปทางอื่นแล้วถ่ายอีกครั้งถ่ายอีกครั้ง ถ่ายเมื่อ2026-12-21 19:29 UTC+7 เริ่มใหม่",
+    "again": true
+   }
+  },
+  {
+   "what": "crescent: shoot again is offered",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "state": "stBright",
+    "text": "มีดวงจันทร์หรือแสงไฟในภาพแสงจ้ากลบดาวรอบ ๆ เห็นจุดอื่นแค่ 2 จุด ต้องราว 8 ลองหันไปทางอื่นแล้วถ่ายอีกครั้งถ่ายอีกครั้ง ถ่ายเมื่อ2026-12-21 19:29 UTC+7 เริ่มใหม่",
+    "again": true
+   }
+  },
+  {
+   "what": "2 points: no blob, 2 points",
+   "ok": true,
+   "shown": {
+    "detected": 4,
+    "points": 2,
+    "bright": [],
+    "inside": 0,
+    "ok": false,
+    "named": 0
+   }
+  },
+  {
+   "what": "2 points: the answer says only 2 bright spots",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "state": "stFew",
+    "text": "เห็นจุดสว่างแค่ 2 จุดต้องเห็นดาวราว 8 ดวงขึ้นไป ลองถ่ายตรงที่ฟ้ามืดกว่านี้ ใช้เลนส์ 1× และถือนิ่ง 3 วินาทีถ่ายอีกครั้ง ถ่ายเมื่อ2026-12-21 19:29 UTC+7 เริ่มใหม่",
+    "again": true
+   }
+  },
+  {
+   "what": "demo sky + crescent: one blob found, no star left inside it",
+   "ok": true,
+   "shown": {
+    "detected": 200,
+    "points": 183,
+    "bright": [
+     {
+      "x": 417.82774746687454,
+      "y": 766.1356196414653,
+      "r": 128.63467527409205
+     }
+    ],
+    "inside": 0,
+    "ok": true,
+    "named": 22
+   }
+  },
+  {
+   "what": "demo sky + crescent: still solves and names stars",
+   "ok": true,
+   "shown": {
+    "plain": {
+     "detected": 200,
+     "points": 185,
+     "bright": [],
+     "inside": 0,
+     "ok": true,
+     "named": 23
+    },
+    "moon": {
+     "detected": 200,
+     "points": 183,
+     "bright": [
+      {
+       "x": 417.82774746687454,
+       "y": 766.1356196414653,
+       "r": 128.63467527409205
+      }
+     ],
+     "inside": 0,
+     "ok": true,
+     "named": 22
+    }
+   }
+  }
+ ]
+}

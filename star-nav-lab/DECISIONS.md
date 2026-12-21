@@ -532,3 +532,40 @@ There is now a fourth camera state, `photo` (a photo is open, no live camera):
 
 `shots/ways_out.cjs` checks these paths with the simulated camera and with no camera at all: 17 checks, all passing. Cache
 `starnav-14`.
+
+**D63. The Moon is one blob, and a failed photo says why.** A photo from the user (a crescent Moon and two bright points, no
+EXIF time) came back as "ยังจับคู่ดาวไม่ได้" with 23 "stars". 13 of them were pieces of the Moon. The detector's rule "huge blobs
+are dropped" (`npix >= 400`) could never fire: each peak's flood fill is boxed to 13 × 13 = 169 px, so the Moon passed as many
+169 px pieces. Each bright point also came with faint JPEG ripples 3–14 px away, counted as stars of their own.
+
+What the detector does now (`js/detect.js`, rule 5):
+- **Big bright blobs.** For a peak at least 100 levels (of 255) over the sky, the pixels over half its peak are counted with no
+  box. At 200 or more, it is a blob: every peak inside the blob's extent (its 2.5σ area, at most 6 times the half-peak radius) is
+  dropped, and the blob is reported in `bright`. Blobs that overlap (two bright parts of one crescent) are one. Measured first:
+  the largest real star in the user's two earlier photos has 49 px over half its peak (the brightest JPEG-saturated ones
+  included); the Moon in this photo has 427. Blobs found in the two earlier photos and the 4 demo shots: none.
+- **Ripples.** A peak under a tenth of a brighter one's, inside that one's halo (the first 1 px ring whose mean is under 2.5σ)
+  and joined to it at 2.5σ, is marked `ripple`. A first version dropped ripples from the list, but in photo 2 that moved the
+  reported result (8 matches instead of 7, centre 3′ away), because one ripple's centroid stood in for its star. So ripples stay
+  in the list the solver gets, exactly as before. They only leave the count shown to a person.
+- `points` is that count: not ripples, at least 8 levels over the sky. Faint specks 3 levels over a black sky (5σ on the 0.5
+  noise floor) are still detected and passed to the solver, but a person can't see them, so they are not counted.
+
+Checked unchanged: the star lists for the 4 demo shots are identical item by item; the two earlier photos give the same
+`photos_solved.json` apart from timings (95 and 7 matches, same lens and centre); `method_values`, `e2e`, `smoke`, `offline`,
+`saved_offline`, `ways_out` pass with the same results. The identification and position benchmarks don't use the detector.
+Detection time on photo 1 (1440 × 1920) stays at about 60 ms warm; the ripple pass looks only at neighbouring 40 px cells.
+
+When nothing matches, the answer now says why, in the order a person can fix it:
+1. a blob: **มีดวงจันทร์หรือแสงไฟในภาพ** (the Moon or a light is in the picture), "the glare hides the stars near it, only N
+   other spots seen, about 8 needed, turn away and shoot again". It can't tell the Moon from a lamp, so it names both;
+2. 1–7 clear points: **เห็นจุดสว่างแค่ N จุด** (only N bright spots), with "about 8 are needed" (the solver needs 7 confirmed
+   matches, `minMatches`);
+3. none: the old "ไม่เจอดาวในภาพนี้";
+4. 8 or more and no match: the old "เจอจุดสว่าง N จุด แต่ยังจับคู่กับแผนที่ดาวไม่ได้", now with N the clear points.
+
+The user's photo now gets message 1 with "only 2 other spots". The two points are probably planets (they are bright and the
+catalogue has no planets), not checked: the photo has no time. `shots/glare.cjs` checks this with SIMULATED pictures drawn in
+the page (a crescent with glow and two bright points saved as JPEG, the points alone, and the demo sky with the crescent, which
+still solves and names 22 stars): 10 checks, all passing. The user's photo is not in the repository (D3). Not tried on an iPhone.
+Cache `starnav-15`.

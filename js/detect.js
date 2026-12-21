@@ -11,8 +11,16 @@
       a hot pixel or a JPEG speck, not a star).
    3. Its position is the intensity-weighted centroid of the background-
       subtracted pixels in a small window, refined once around the new centre.
-   4. Long thin blobs (aircraft, satellites, the edge of a tree) and huge
-      blobs (the Moon, a street light) are dropped. */
+   4. Long thin blobs (aircraft, satellites, the edge of a tree) are dropped.
+   5. Big bright blobs (the Moon, a street light) are measured whole: every
+      peak inside one is dropped and the blob is reported in `bright`. It
+      never fires on a star: the largest real star measured (D63) has 49 px
+      over half its peak, a blob needs 200 and a peak of 100.
+      A bright point's halo can hold faint ripples (JPEG) that look like
+      stars: a peak under a tenth of a brighter one, inside its halo and
+      joined to it, is marked `ripple`. `points` counts the clear points:
+      not ripples, and at least 8 levels (of 255) over the sky, for the
+      message a person reads when nothing matched. */
 
 export function luminance(rgba, w, h) {
   const out = new Float32Array(w * h);
@@ -139,6 +147,7 @@ export function detectStars(img, w, h, opts = {}) {
     // px, py: the peak pixel; wx, wy: the centre of the last centroid window; bg, sg: the background and noise there (for the method film)
     out.push({ x: cx, y: cy, flux, peak: v - b, npix, round, snr: (v - b) / s, saturated: sat > 0, px: x0, py: y0, wx, wy, bg: b, sg: s });
   }
+  const bright = brightBlobs(img, w, h, out, opts);
   out.sort((a, b) => b.flux - a.flux);
   // merge duplicates closer than 3 px (keep the brighter)
   const kept = [];
@@ -147,5 +156,103 @@ export function detectStars(img, w, h, opts = {}) {
     kept.push(s);
     if (kept.length >= maxStars) break;
   }
-  return { stars: kept, background: G };
+  return { stars: kept, background: G, bright: bright.blobs, dropped: bright.dropped, points: kept.filter(t => !t.ripple && t.peak >= (opts.clearPeak ?? 8)).length };
+}
+
+
+/* Pixels connected to (x0, y0) brighter than lo, up to `cap` of them.
+   Returns the count, the centroid and the bounding box. */
+function floodArea(img, w, h, x0, y0, lo, cap) {
+  const seen = new Set([y0 * w + x0]), stack = [y0 * w + x0];
+  let n = 0, sx = 0, sy = 0, x1 = x0, x2 = x0, y1 = y0, y2 = y0;
+  while (stack.length && n < cap) {
+    const i = stack.pop(), x = i % w, y = (i / w) | 0; n++; sx += x; sy += y;
+    if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y;
+    if (x > 0 && !seen.has(i - 1) && img[i - 1] > lo) { seen.add(i - 1); stack.push(i - 1); }
+    if (x < w - 1 && !seen.has(i + 1) && img[i + 1] > lo) { seen.add(i + 1); stack.push(i + 1); }
+    if (y > 0 && !seen.has(i - w) && img[i - w] > lo) { seen.add(i - w); stack.push(i - w); }
+    if (y < h - 1 && !seen.has(i + w) && img[i + w] > lo) { seen.add(i + w); stack.push(i + w); }
+  }
+  return { n, cx: sx / n, cy: sy / n, x1, x2, y1, y2, capped: stack.length > 0 };
+}
+
+/* How far a bright point's light reaches: the first ring (1 px wide) whose
+   mean is under 2.5 sigma above the background. */
+// pixel offsets grouped by ring, nearest first
+const RINGS = [];
+for (let dy = -40; dy <= 40; dy++) for (let dx = -40; dx <= 40; dx++) {
+  const r = Math.round(Math.hypot(dx, dy));
+  if (r <= 40) (RINGS[r] ||= []).push(dx, dy);
+}
+function haloRadius(img, w, h, s, maxR) {
+  for (let r = 1; r <= maxR; r++) {
+    const ring = RINGS[r]; let sum = 0, n = 0;
+    for (let k = 0; k < ring.length; k += 2) {
+      const x = s.px + ring[k], y = s.py + ring[k + 1];
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      sum += img[y * w + x] - s.bg; n++;
+    }
+    if (n && sum / n < 2.5 * s.sg) return r;
+  }
+  return maxR;
+}
+
+/* Whether b's pixels over 2.5 sigma reach a's peak: a ripple sits on its
+   star's halo, a faint star next to a bright one stands apart. */
+function joined(img, w, h, b, a) {
+  const lo = b.bg + 2.5 * b.sg, goal = a.py * w + a.px, seen = new Set([b.py * w + b.px]), stack = [b.py * w + b.px];
+  const R = Math.hypot(a.px - b.px, a.py - b.py) + 3;
+  while (stack.length) {
+    const i = stack.pop();
+    if (i === goal) return true;
+    const x = i % w, y = (i / w) | 0;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (j < 0 || j >= w * h || seen.has(j) || img[j] <= lo) continue;
+      const jx = j % w, jy = (j / w) | 0;
+      if (Math.hypot(jx - b.px, jy - b.py) > R && Math.hypot(jx - a.px, jy - a.py) > R) continue;
+      seen.add(j); stack.push(j);
+    }
+  }
+  return false;
+}
+
+/* Rule 5. Removes the peaks of big blobs from `out` (in place) and marks
+   the ripples around bright points. Ripples stay in the list the solver
+   gets, as before (D63): they only leave the count of points shown. */
+function brightBlobs(img, w, h, out, opts) {
+  const BIG = opts.bigBlob ?? 200, blobs = [];
+  const gone = new Set(), byPeak = [...out].sort((a, b) => b.peak - a.peak);
+  for (const s of byPeak) {
+    if (gone.has(s) || s.npix < 100 || s.peak < 100) continue;
+    const core = floodArea(img, w, h, s.px, s.py, s.bg + 0.5 * s.peak, BIG * 50);
+    if (core.n < BIG) continue;
+    // the blob's whole extent, at 2.5 sigma, but never more than 6 times its core's radius
+    const r50 = Math.sqrt(core.n / Math.PI);
+    const all = floodArea(img, w, h, s.px, s.py, s.bg + 2.5 * s.sg, 400000);
+    const half = 0.5 * Math.hypot(all.x2 - all.x1 + 1, all.y2 - all.y1 + 1);
+    const r = Math.min(Math.max(half, r50), 6 * r50) + 3;
+    // two bright parts of one crescent are one blob
+    let blob = blobs.find(b => Math.hypot(b.x - core.cx, b.y - core.cy) < b.r + r);
+    if (blob) blob.r = Math.max(blob.r, Math.hypot(blob.x - core.cx, blob.y - core.cy) + r), blob.area += core.n;
+    else blobs.push(blob = { x: core.cx, y: core.cy, r, area: core.n, peaks: 0 });
+    for (const t of out) if (!gone.has(t) && Math.hypot(t.px - core.cx, t.py - core.cy) <= r) { gone.add(t); blob.peaks++; }
+  }
+  let ripples = 0;
+  // candidates by 40 px cell, so each bright point only looks at its neighbours
+  const cells = new Map(), key = (cx, cy) => cy * 65536 + cx;
+  for (const t of out) if (!gone.has(t)) { const k = key(t.px / 40 | 0, t.py / 40 | 0); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
+  for (const a of byPeak) {
+    if (gone.has(a) || a.ripple) continue;
+    let R = -1;
+    const cx = a.px / 40 | 0, cy = a.py / 40 | 0;
+    for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) for (const b of cells.get(key(gx, gy)) || []) {
+      if (b === a || b.ripple || b.peak >= 0.1 * a.peak) continue;
+      const d = Math.hypot(b.px - a.px, b.py - a.py);
+      if (d > 40) continue;
+      if (R < 0) R = haloRadius(img, w, h, a, 40);
+      if (d <= R + 1.5 && joined(img, w, h, b, a)) { b.ripple = true; ripples++; }
+    }
+  }
+  if (gone.size) { const keep = out.filter(t => !gone.has(t)); out.length = 0; out.push(...keep); }
+  return { blobs, dropped: { blob: blobs.reduce((n, b) => n + b.peaks, 0), ripple: ripples } };
 }
