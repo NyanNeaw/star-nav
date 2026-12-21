@@ -295,6 +295,8 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
     fs.sort((a, b) => Math.abs(Math.log(a / (diag / 2 / Math.tan(74 * D2R / 2)))) - Math.abs(Math.log(b / (diag / 2 / Math.tan(74 * D2R / 2)))));
   }
   const fTol = opts.fPx ? 0.12 : 0.16;
+  const T = opts.trace || null;                 // optional record for the method view; changes nothing
+  if (T) { T.fGuesses = fs.slice(); T.recent = []; T.verifies = []; T.nImg = img.length; T.nSearch = nSearch; }
   const keyTol = opts.keyTol ?? 0.012;
   let hypotheses = 0, verified = 0, best = null, bestAt = -1;
   const quality = res => { const top = Math.min(30, img.length); return res.pairs.filter(p => p.img < top).length / top; };
@@ -305,7 +307,7 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
     if (res.quality < 0.5 && !opts.noRescue) {
       for (const s of [0.94, 0.96, 0.98, 1.02, 1.04, 1.06, 1.08, 1.1]) {
         const r2 = verify(img, res.R, { ...res.cam, f: res.cam.f * s, k1: 0 }, idx, W, H, opts, hypotheses, falseAlarm);
-        if (r2 && r2.pairs.length > res.pairs.length) { r2.quality = quality(r2); res = r2; }
+        if (r2 && r2.pairs.length > res.pairs.length) { r2.quality = quality(r2); r2.hyp = res.hyp; r2.rescued = s; res = r2; }
       }
     }
     res.ms = (typeof performance !== 'undefined' ? performance : Date).now() - t0;
@@ -338,16 +340,20 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
       const sh = triShape(rays[t[0]], rays[t[1]], rays[t[2]]);
       if (!sh) continue;
       const iv = sh.order.map(o => t[o]);
+      const box = T ? [] : null;                       // trace: catalogue shapes this triangle was compared with
+      if (T) T.triTried = (T.triTried || 0) + 1;
       const b1 = Math.floor((sh.k1 - keyTol) * KEY_BINS), b2 = Math.floor((sh.k1 + keyTol) * KEY_BINS);
       const c1 = Math.floor((sh.k2 - keyTol) * KEY_BINS), c2 = Math.floor((sh.k2 + keyTol) * KEY_BINS);
       for (let bx = Math.max(0, b1); bx <= Math.min(KEY_BINS - 1, b2); bx++) for (let by = Math.max(0, c1); by <= Math.min(KEY_BINS - 1, c2); by++) {
         for (const ti of idx.buckets[bx * KEY_BINS + by]) {
           const ct = idx.tri[ti];
+          if (box && box.length < 24) box.push({ cat: ct.v.slice(), k: [ct.k1, ct.k2], hand: ct.hand === sh.hand, s3: ct.s3 });
           if (ct.hand !== sh.hand) continue;
           if (Math.abs(ct.k1 - sh.k1) > keyTol || Math.abs(ct.k2 - sh.k2) > keyTol) continue;
           const sc = sh.s3 / ct.s3;                     // angular scale error = focal length error
           if (sc < 1 / (1 + fTol) || sc > 1 + fTol) continue;
           hypotheses++;
+          if (T) { T.recent.push({ img: iv.slice(), cat: ct.v.slice(), k: [ct.k1, ct.k2], ki: [sh.k1, sh.k2], f }); if (T.recent.length > 40) T.recent.shift(); }
           const camH = { ...cam0, f: f * sc };
           const A = iv.map(i => pixelToRay(img[i].x, img[i].y, camH));
           const B = ct.v.map(i => [idx.vecs[3 * i], idx.vecs[3 * i + 1], idx.vecs[3 * i + 2]]);
@@ -364,6 +370,8 @@ export function plateSolve(stars, W, H, idx, opts = {}) {
           if (hits < Math.min(2, Math.max(0, img.length - 3))) continue;
           verified++;
           const res = verify(img, R, camH, idx, W, H, opts, hypotheses, falseAlarm);
+          if (T && res) res.hyp = { img: iv.slice(), cat: ct.v.slice(), shapeImg: { k1: sh.k1, k2: sh.k2, s1: sh.s1, s2: sh.s2, s3: sh.s3 }, shapeCat: { k1: ct.k1, k2: ct.k2, s3: ct.s3 },
+            scale: sc, fGuess: f, f: camH.f, R0: R, hypotheses, verified, tested: T.recent.slice(), box, triTried: T.triTried };
           if (res) {
             // A right answer explains most of the bright stars. One that
             // explains few is a poor fit that happened to pass: keep it, but
@@ -388,12 +396,15 @@ function verify(img, R0, cam0, idx, W, H, opts, hypotheses, falseAlarm) {
   let R = R0, cam = cam0, pairs = [];
   const steps = [[4.5, 0.012 * diag], [5.5, 0.006 * diag], [opts.magLimit ?? 6.0, Math.max(0.0025 * diag, 3)], [opts.magLimit ?? 6.0, Math.max(0.0015 * diag, 2.5)]];
   let nProj = 0, radius = 0;
+  const VT = opts.trace ? { stages: [], passes: [] } : null;
   for (const [ml, rad] of steps) {
     const m = matchAll(img, R, cam, idx, ml, rad, W, H);
     pairs = m.pairs; nProj = m.nProj; radius = rad;
     if (pairs.length < 4) return null;
+    const before = VT ? rmsOf(img, pairs, R, cam, idx) : 0;
     const fit = refine(img, pairs, R, cam, idx, 6);
     R = fit.R; cam = fit.cam;
+    if (VT) VT.stages.push({ magLim: ml, radius: rad, pairs: pairs.map(p => [p.img, p.cat]), rmsBefore: before, rmsAfter: rmsOf(img, pairs, R, cam, idx), f: cam.f, k1: cam.k1, R });
     if (!(cam.f > 0.05 * diag && cam.f < 20 * diag) || Math.abs(cam.k1) > 0.15) return null;
   }
   // how faint does this picture go? fit a zero point to the matched stars and
@@ -420,6 +431,7 @@ function verify(img, R0, cam0, idx, W, H, opts, hypotheses, falseAlarm) {
     if (m.pairs.length < 5) return null;
     pairs = m.pairs; nProj = m.nProj;
     const fit = refine(img, pairs, R, cam, idx, 6); R = fit.R; cam = fit.cam;
+    if (VT) VT.passes.push({ sigma: sig, radius: nr, pairs: pairs.length, rms: rmsOf(img, pairs, R, cam, idx), f: cam.f, k1: cam.k1 });
     if (Math.abs(nr - radius) < 0.05 * radius && pass > 0) { radius = nr; break; }
     radius = nr;
   }
@@ -431,6 +443,7 @@ function verify(img, R0, cam0, idx, W, H, opts, hypotheses, falseAlarm) {
     const zp = d[d.length >> 1];
     const mad = 1.4826 * d.map(v => Math.abs(v - zp)).sort((a, b) => a - b)[d.length >> 1];
     const tol = Math.max(1.5, 3 * mad);
+    if (VT) VT.brightDrop = pairs.filter(p => !(Math.abs(-2.5 * Math.log10(Math.max(img[p.img].flux, 1e-9)) - idx.mags[p.cat] - zp) < tol)).map(p => [p.img, p.cat]);
     pairs = pairs.filter(p => Math.abs(-2.5 * Math.log10(Math.max(img[p.img].flux, 1e-9)) - idx.mags[p.cat] - zp) < tol);
   }
   // significance against chance
@@ -443,6 +456,7 @@ function verify(img, R0, cam0, idx, W, H, opts, hypotheses, falseAlarm) {
   const logP = logBinomTail(n, k - (opts.spent ?? 2), p);
   const logOdds = -(logP + Math.log10(Math.max(1, hypotheses)));
   if (k < (opts.minMatches ?? 7) || logOdds < -Math.log10(falseAlarm)) return null;
+  if (VT) Object.assign(VT, { n, k, p, spent: opts.spent ?? 2, logP, hypotheses, magLim, matchRadius: radius });
   // A match is ambiguous when another catalogue star, no more than 1.5 mag
   // fainter than the picture's limit, lands within 2.5 match radii: one blob
   // on a phone sensor cannot say which of the two it is. Ambiguous matches
@@ -470,7 +484,13 @@ function verify(img, R0, cam0, idx, W, H, opts, hypotheses, falseAlarm) {
   }
   const res = pairs.map(p => { const q = project(R, cam, [idx.vecs[3 * p.cat], idx.vecs[3 * p.cat + 1], idx.vecs[3 * p.cat + 2]]); return [q[0] - img[p.img].x, q[1] - img[p.img].y]; });
   const rms = Math.sqrt(res.reduce((a, r) => a + r[0] * r[0] + r[1] * r[1], 0) / res.length / 2);
-  return { ok: true, R, cam, pairs: pairs.map((p, i) => ({ ...p, dx: res[i][0], dy: res[i][1] })), rmsPx: rms, logOdds, nProj, matchRadius: radius, nImg: n };
+  return { ok: true, R, cam, pairs: pairs.map((p, i) => ({ ...p, dx: res[i][0], dy: res[i][1] })), rmsPx: rms, logOdds, nProj, matchRadius: radius, nImg: n, ...(VT ? { vtrace: VT } : {}) };
+}
+
+function rmsOf(img, pairs, R, cam, idx) {
+  let s = 0, n = 0;
+  for (const p of pairs) { const q = project(R, cam, [idx.vecs[3 * p.cat], idx.vecs[3 * p.cat + 1], idx.vecs[3 * p.cat + 2]]); if (q) { s += (q[0] - img[p.img].x) ** 2 + (q[1] - img[p.img].y) ** 2; n++; } }
+  return n ? Math.sqrt(s / n / 2) : 0;
 }
 
 function matchAmbiguity(img, pairs, R, cam, idx, magLim, rad, W, H) {

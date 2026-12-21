@@ -194,3 +194,16 @@ export function pickPair(cands) {
   // c's sign: star 2 left of star 1 when sin(A1 - A2) > 0
   return { ...best, leftOf: Math.sin((p.azDeg - q.azDeg) * D) > 0 };
 }
+
+/* ------------------------------------------------------------ circles of position
+   For the globe at the end: each star's ground point (latitude delta,
+   longitude L = alpha' - GMST) and the circle around it of radius 90 - h,
+   on which the observer stands. Same rounded steps as above. */
+export function circlesOf(inp, stars = inp.stars) {
+  const t = tape(true);
+  const G = timeSteps(t, inp);
+  return { gmst: G, circles: stars.map((s, k) => {
+    const h = refrStep(t, k + 1, s.hApp, inp.P ?? 1010, inp.T ?? 25);
+    return { name: s.name, gpLat: s.delta, gpLon: wrap180(s.alphaP - G), h, r: 90 - h };
+  }) };
+}

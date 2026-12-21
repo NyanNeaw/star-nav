@@ -177,3 +177,167 @@ they had been saved from an earlier version of the simulator. They were all reru
 hand sweeps 300 trials, seed 1). The verdicts did not change. The wander limit for a 100 m median is now stated as "under about
 30 µg" (30 µg gives 101 m), where the old sweep had suggested about 25 µg. The self-test in `check/allan.py` was also fixed to the
 datasheet (one-sided) noise convention, which the simulator already used: 150 µg/√Hz gives 13.7 µg at 60 s, not 19.4.
+
+## Redesign (the instrument)
+
+**D29. Direction A, "the instrument", was chosen.** Three directions were drawn as real iPhone-size screens (camera, answer, map) and
+compared side by side (`design/directions/board.jpg`, all three kept in `design/directions/`):
+A "instrument" (near-black, amber, Anuphan, a reticle and an altitude tape), B "title card" (huge poster type, a bar shutter) and
+C "star chart" (a blue alt-az grid over the sky). A won because:
+its shutter is the clearest thumb target and the answer has the clearest order of importance;
+Anuphan stays legible at large Thai sizes, including long village names, which broke B's poster type;
+amber is gentler on dark-adapted eyes than C's blue, and C's grid clutters the live sky.
+Two things were borrowed: B's heavy type (Kanit Black) for the film's big words, and C's alt-az grid for the film's gravity step.
+To change your mind, the two other mockups are kept as HTML; their tokens are in the `<style>` at the top of each file.
+
+**D30. Where the brief overrides the user's UI rules (tetouirules).** The rules ask for a light default and coloured-dot panel titles;
+the brief asks for a near-black screen, one accent and no coloured dots. The brief wins on those two. Everything else in the rules
+still applies: line icons with labels for screen readers, short plain words, the app's own pop-up with the verb on the button,
+toasts, spring and soft motion with a cause, reduced motion respected, no emoji, gradients, glow or blur, and empty states and
+errors that say what to do.
+
+**D31. One continuous space.** The camera, the shot, the photo and (later) the map all fill the screen behind the controls. The shot
+is drawn in place of the video (the stacked frames, stretched so stars show), the matched stars ring in within 0.8 s (brightest
+first, named stars in the accent), and the answer sheet rises at the same moment: nothing waits for the animation.
+While the sheet is up, the picture slides up by 16% of the screen so its middle stays visible.
+
+**D32. Naming a place, honestly.** The answer names a place only when the error allows it (`js/app.js`, `describe`):
+error up to 2 km: the nearest village, hamlet or town within 12 km, "คุณอยู่ใกล้ …";
+up to 30 km: the nearest town or city within 60 km, "คุณอยู่แถว …";
+above 30 km: "ยังบอกชื่อที่ไม่ได้", with the best-known town within 30 km of the centre as a hint;
+no OSM place within 40 km at all: "outside the map of Thailand", with the coordinates.
+One shot from the in-app camera always carries the honest ±111 km of an uncalibrated tilt sensor (D-series above), so a single shot
+never names a place; the sheet says how many more directions to shoot.
+
+**D33. Time and time zone fill themselves in.** The camera uses the phone's clock; a photo uses its EXIF time and offset (the phone's
+zone if the offset is missing). The time is shown only when it is missing (a box to type it, prefilled with the file's date) or looks
+wrong: if the Sun was higher than −6° at the answer, the sky was not dark, and the box appears with that reason.
+
+**D34. Red mode.** One rule makes everything red: the page is drawn grey (`filter: grayscale(1)` on the body) and a full-screen red
+layer multiplies over it (`html.red::after`). The map, the photo, the film and every control are covered without a red palette for
+each. Whether iOS Safari composites `mix-blend-mode` over a live `<video>` is not tested yet (TESTS.md, T11).
+
+**D35. A simulated camera for testing, always labelled.** Headless Chromium has no camera, so `star-nav-lab/shots/fake_sky_y4m.mjs`
+draws a simulated sky as a video file and `fakecam.cjs` plays it as the camera, with simulated tilt sensors and the sky's time.
+It sets a test flag, and the app then labels the status chip "กล้องจำลอง" and every result "ข้อมูลจำลอง ไม่ใช่ผลจริง".
+
+## The method film
+
+**D36. The film follows the code, which differs from the brief's list in four places.** The brief's 12 steps were checked
+against `solve.js`, `locate.js`, `detect.js` and `astro.js`. Where they differ, the film shows what the code does:
+1. *Gravity comes before refraction, and they repeat.* The brief has refraction (8) then gravity (9). The code needs the zenith
+   first, because refraction bends a star toward the zenith: `solveShot` takes "up" from gravity, finds the zenith (Z_sky = R·Z_cam),
+   corrects every star for refraction and diurnal aberration toward that zenith, refits, and repeats 6 times. So step 8 is
+   "which way is up" and step 9 is refraction, ending with the 6 passes (their real latitude and longitude, settling).
+   Without a tilt, the film stops at step 8 and asks "ทางไหนคือข้างล่าง?".
+2. *Wrong matches and the lens are fitted together.* Steps 6 and 7 are interleaved in `verify`: four rounds, each tighter
+   (radius 0.012, 0.006, 0.0025, 0.0015 of the diagonal; magnitude 4.5, 5.5, 6, 6), each refitting rotation, focal length and k1
+   (k1 only with 12 or more pairs), then a brightness check, then the odds. The film shows the drops and the odds in step 6 and the
+   lens refit in step 7, and the numbers in step 7 are the four rounds' RMS.
+3. *The search compares shapes, and usually the first hypothesis wins.* "Catalogue triangles fly past" shows the real catalogue
+   triangles that the winning picture triangle was compared with in the index (same shape key bucket, up to 24, traced in
+   `solve.js` as `hyp.box`): white ones had the same handedness, grey ones did not. Their key values are printed under them.
+   The film does not invent other candidates: in the demo only one hypothesis was ever checked.
+4. *There are corrections the list leaves out.* The catalogue is brought to the date of the shot (precession, nutation, annual
+   aberration: the NPB matrix and `starApparent`), diurnal aberration is applied with refraction, and after the zenith is found
+   polar motion (IERS x, y) and the local tilt of gravity (GGMplus ξ, η) are removed. Step 10 shows GMST, the equation of the
+   equinoxes and GAST; step 11 shows the polar motion and gravity-tilt shifts in metres. In the demo these are 11 m and 160 m.
+
+**D37. The film is drawn on a 2D canvas with a small 3D camera on the CPU, not WebGL.** Each frame is a few hundred points, lines and
+an 8 × 8 grid of textured triangles for the photo. This draws the same in every browser (headless Chromium included, so the
+videos are rendered by the same code), and the clock is deterministic (`seek(t)`), so a video is made frame by frame.
+"One continuous camera": every step has a camera key, and the move between keys is a whip (exponential in and out) over the first
+quarter of the step, then a slow drift while the idea holds. Impacts are a 0.35 s shake that decays, never a flash; reduced motion
+turns off the whip, the drift and the shake.
+
+**D38. Two styles for steps 3–5; the dome was chosen.** A "dome": the photo tips in 3D, rays fly out to a sky dome, the catalogue turns
+on the dome. B "chart": the same steps face-on, the sky as a flat chart in front of the lens. Both were rendered from the same solve
+(`star-nav-lab/videos/film-steps3-5-dome-vs-chart.mp4`, dome left, chart right). The dome won: it shows *why* a pixel is a direction
+(the ray leaves the lens at an angle), it keeps one camera through all twelve steps, and the chart's lock step, though tidy,
+looks like the picture is just moved around. To switch, set `localStorage['starnav.filmStyle'] = 'chart'`.
+
+**D39. What is enlarged, and by how much, always labelled with the real value.** The lens bend (×20, real k1 shown), the pixel errors
+(×40, real RMS counts down), refraction (×120, the real arcseconds and altitude of the lowest star), polar motion and the gravity
+tilt (shown as real metres). Every star, triangle, angle and number comes from the trace of that picture.
+
+**D40. The demo is the real pipeline on simulated pictures, and says so on every screen.** "ดูเดโม (จำลอง)" sits on the no-camera
+screen (where judges indoors land) and in Tools. One tap: the worker draws four SIMULATED skies over Loei (15 Jan 2026, 21:30,
+the phone facing S, W, N, E with a known tilt-sensor error of 0.55° and −0.4°); each goes through the same detector, plate solve
+and session solve as a camera shot, with the shutter countdown, the tilt tape and the direction pips. The answer tightens
+±111 km → ±7.9 km → ±1.6 km → ±1.3 km (about 170 m from the place the sky was drawn for). Then the film of the last picture
+plays once and closes itself, then the map. This is not the method view autoplaying: the judge asked for the whole story.
+Labels: the status chip reads "เดโม (จำลอง)", a bar at the top reads "ข้อมูลจำลอง ไม่ใช่ผลจริง" with a stop button, the answer
+and the film carry the same tag. The displayed sky uses a fixed stretch (the camera's percentile stretch turns the simulated
+horizon glow into grain); the solver gets the raw picture. `star-nav-lab/shots/demo_video.cjs` records it.
+
+**D41. The map.** "ดูแผนที่" is the main button on every answer with a position. The offline OSM map of Thailand
+(`data/map_th.bin`) opens on the error circle: amber outline, 10% fill, its true radius (at least 9 px so it never shrinks to a dot).
+There is no centre dot: the middle of the circle is not more "you" than the rest. A tap drops a pin and opens a card: the nearest
+named place within 3 km (else "x km from the nearest town", else the coordinates), the distance ± the answer's error, the true
+bearing and direction, and an arrow. The dashed line starts at the circle's edge. A pin inside the circle says "คุณอาจอยู่ที่นั่นแล้ว"
+and shows no line. Another tap moves the pin; a drag or pinch never drops one (MapView waits 260 ms to tell a tap from a double tap).
+No directions. The pin is also the destination in the hand method's "how far to" page. The sky becomes the map: the picture scales up
+past the viewer and fades while the map scales in (0.6 s; off with reduced motion). Red mode covers it like everything else.
+`MapView.resize` now uses the layout size, not `getBoundingClientRect`, which included the entry transform and put taps 18% off.
+
+**D42. The arrow and its ±.** The arrow shows true bearing minus where the phone points. Every real camera shot records the compass
+heading over its 3 s (circular mean) beside the camera axis' true azimuth from the stars; their mean difference corrects magnetic
+declination and the phone's own compass error together ("เข็มทิศแก้ด้วยดาวแล้ว", ± = the spread of those differences, at least 2°).
+Without a star fix the heading is corrected by the World Magnetic Model 2025 declination (a 2° table over Thailand for 2027.0,
+`build/build_decl.py`; −1.9° to +0.1°, Loei −0.97°), with ± the phone's accuracy reading or 15° when it gives none. With no compass the
+dial is dashed, labelled "น. ขึ้น", and the arrow shows the bearing with north up; on iOS a "เปิดเข็มทิศ" link asks for permission.
+Simulated shots never feed the correction. Whether iOS reports the same heading reference with the phone held up at the sky and held
+flat, which the star fix assumes, needs a real iPhone (TESTS.md T14).
+
+**D43. Circles of position and hand-step drawings.** The typed-angles answer and all three hand pages end on a globe: each star's
+ground point (latitude δ, longitude α′ − GMST) with its circle of radius 90° − h, drawn one after another with the real numbers
+in a legend (ground point, 90° − h = r, and r in km), then the answer as a ring (never a dot) and a close-in. The legend's numbers
+come from `hand.circlesOf`, the same rounded steps the student writes down. The two-star page says the two circles cross twice and
+the sign of c picks you; the typed-angles answer already lists the other crossing. The "how far to" page draws the route instead.
+Every hand step has a 92 × 64 drawing beside it, made from that step's value and the ones around it (a dial for times and angles,
+the horizon for altitudes, axes for vector parts, two rays for the dot product, the two crossings for c, a great-circle arc for the
+distance). Refraction is drawn ×60 and Polaris's polar distance ×10, and the drawing says so; the distance arc says "not to scale".
+They draw in as they scroll into view; reduced motion shows them drawn.
+
+**D44. The method view's numbers are tested against the solver** (`shots/method_values.cjs`, results in
+`results/method_values.json`). Four SIMULATED demo shots and one picture without tilt: 209 checks of the trace against the solver's own
+output or an independent recomputation (the detector run again on the same pixels, both triangle shapes from the pixels and from the
+catalogue, the binomial tail from n, k, p, sidereal time and polar motion from `makeContext`, refraction from the engine's formula,
+the gravity-tilt grid looked up again, every "± after n shots" against the answer the solver gave after n shots), then 101 rows read
+back off the steps view, then the film's 12 big numbers at the end of each step. All pass. The test found three things, fixed:
+the picture centre was computed from an earlier rotation than the solver's final one (2·10⁻⁸°, now the same rotation); the odds step
+showed only the chance for one triangle guess, while the solver decides on that times the number of shapes tried (a row now shows
+log₁₀(P × shapes tried), equal to minus the solver's odds); "this shot φ, λ" is geodetic (after the gravity tilt) while the solver's
+per-shot answer is astronomic: both are now compared with their own counterparts. The maths is unchanged.
+
+**D45. Frame cost, measured, then cut.** `shots/frame_cost.cjs` times one frame at iPhone 15 size in headless Chromium, whose canvas
+draws in software on this 4-core machine (a proxy; T13 is the real iPhone). At first the map took 15 ms per frame at the median
+and up to 73 ms zoomed in, and the film's last step 27 ms. Measured per layer, the cause was the national border: one dashed line of
+8,864 points, dashed along its whole length at street zoom. Changes, none to the data or the maths: long lines are cut into pieces of
+64 points so off-screen parts are skipped; filled layers, and lines from zoom 9, are drawn from native Path2D chunks built once when
+the map loads; minor roads appear from zoom 8.5 (was 7.5); the map and the film draw at 2× on a 3× screen; while a finger is
+down a slow map moves a snapshot and draws sharp when the finger lifts; the film's backdrop map leaves out minor roads and rail.
+Now: map 7.0 ms median, 12.2 ms 95th percentile, 15 ms worst; film 2.1 ms median, 15.2 ms 95th percentile, 23 ms worst (its last
+step, the map dive). `results/frame_cost.json`. The film also draws each shot's own answer as a small ring and no longer puts a dot
+in the middle of the shared circle.
+
+**D46. Tests rerun on this branch.** e2e (60 noise-free frames back to 0.000 m), hand_check, hand_example, hand_cases, dump_engine +
+astropy_check (results files unchanged), smoke, offline, saved_offline, method_values, and all eight ID benchmarks. The no-stars,
+telephoto and video benchmarks gave identical accuracy fields. The five main ones, run all at once on 4 cores, answered about 1%
+fewer frames with the same wrong count (seed 33: 3 wrong, as before): the solver has a time budget per frame. Seed 31 run alone
+answered 2,124 of 2,500 against the stored 2,123, 0 wrong. The stored results (run alone) are kept. First download: 48 files,
+5.18 MB (the limit is 15 MB). Fonts the app does not load moved next to the design mockups that use them; three unused ones deleted.
+
+**D47. The final review.** Every screen was shot at iPhone size (`shots/shoot.cjs`, 45 screens) and looked at in sheets of six.
+Changed: the no-stars and too-few answers lost an accent side bar (a template look) and now use the same big title as every
+other answer; the saved-results empty state got a line icon; formulas in the step view wrap instead of clipping; the film's map
+names towns only, because village names ran into its big words, and its OpenStreetMap credit moved off the play button; the typed
+angles' star picker shows the whole name. The redesign had dropped the "works offline" line that TESTS.md relies on, so Settings
+now has an ออฟไลน์ row ("ใช้ได้แบบออฟไลน์" once a service worker controls the page and its cache exists, else what to do).
+Left as is: the one-shot answer shows both ดูแผนที่ and the "shoot again" advice, because a wide circle on a map is still useful.
+
+**D48. How the videos are made.** The film is rendered frame by frame from its own clock (exact 30 fps). The step view and the
+demo are recorded in real time. Playwright's `recordVideo`, and Chrome's screencast of an emulated 2× phone, both give CSS-size
+frames (393 × 659), so `shots/screencast.cjs` makes the browser window itself the phone (`--force-device-scale-factor=2`, a
+393 × 659 window) and records the screencast at 786 × 1318, then ffmpeg holds each frame until the next to make 30 fps.
+Headless Chromium on a shared 4-core machine: a stutter in these says nothing about an iPhone (T13).

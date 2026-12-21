@@ -15,6 +15,7 @@ the checks against Astropy, the results and the docs. The app never loads anythi
 ```
 build/    build_data.py      stars.json (HYG v4.1) and eop.json (IERS) for the app
           build_dov_grid.py  the Thailand gravity grid dov_th.bin from GGMplus tiles
+          build_decl.py      the magnetic declination table in js/compass.js (WMM 2025, pygeomag)
 sim/      bench_id.mjs       goal 2: star identification benchmark
           error_budget.mjs   goal 1: position accuracy simulation (uses js/budget.js)
           hand_check.mjs     goal 5: hand method vs app, 2,000 cases
@@ -28,8 +29,19 @@ check/    astropy_check.py   the engine against Astropy (with dump_engine.mjs, i
           dov_sample.py, dov_residual.py  deflection of the vertical over land and per grid size
           zenith_from_refraction.mjs  can a photo find "up" by itself? (MATH_TH section 1)
           allan.py           test T2: accelerometer drift from the in-app sensor log
-shots/    shoot.cjs          iPhone-size screenshots; smoke.cjs, bench_browser.cjs,
+shots/    shoot.cjs          every screen at iPhone size into screenshots/ (simulated data, labelled)
+          smoke.cjs          loads with no errors
           offline.cjs        offline reload and cache check
+          saved_offline.cjs  a saved result reopens offline with its method view
+          method_values.cjs  every number in the method view against the solver (+ method_values.page.js)
+          frame_cost.cjs     time per frame of the map and the film
+          bench_browser.cjs  the in-app speed test
+          film_video.cjs     the film as an MP4, frame by frame
+          steps_video.cjs    the step view as an MP4, real time
+          demo_video.cjs     the one-tap demo as an MP4, real time
+          fake_sky_y4m.mjs, fakecam.cjs  a simulated camera feed for Chromium
+design/   directions/        the three design directions (A was built)
+videos/   the film, step view and demo videos (simulated data)
 results/  every output, as JSON (each simulated result is marked "simulated")
 screenshots/
 ```
@@ -77,10 +89,18 @@ Serve the folder that *contains* the clone (named `star-nav`), so the app sits a
 cd .. && python3 -m http.server 8765
 # open http://localhost:8765/star-nav/
 # from the repository root, in another shell:
-node star-nav-lab/shots/shoot.cjs PHOTO1 star-nav-lab/screenshots PHOTO2   # screenshots
-node star-nav-lab/shots/smoke.cjs /tmp/smoke.png                            # loads, no errors
-node star-nav-lab/shots/bench_browser.cjs                                   # in-app speed test
-node star-nav-lab/shots/offline.cjs                                         # works offline; keeps other caches
+node star-nav-lab/shots/shoot.cjs                    # every screen into star-nav-lab/screenshots
+node star-nav-lab/shots/smoke.cjs /tmp/smoke.png     # loads, no errors
+node star-nav-lab/shots/offline.cjs                  # works offline; keeps other caches
+node star-nav-lab/shots/saved_offline.cjs            # saved result + method view offline
+node star-nav-lab/shots/method_values.cjs            # method view numbers = solver numbers
+node star-nav-lab/shots/frame_cost.cjs               # ms per frame, map and film
+node star-nav-lab/shots/bench_browser.cjs            # in-app speed test
+cd star-nav-lab/shots
+node film_video.cjs ../videos/film-th-simulated-4shots.mp4 --shots 4
+node film_video.cjs ../videos/film-th-simulated-notilt.mp4 --notilt
+node steps_video.cjs ../videos/steps-th-simulated.mp4
+node demo_video.cjs ../videos/demo-th-simulated.mp4
 ```
 
 If the clone has another name or port, set `STARNAV_URL` (for example `STARNAV_URL=http://localhost:9000/my-clone/`).

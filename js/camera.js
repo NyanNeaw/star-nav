@@ -8,28 +8,41 @@ import { upFromOrientation } from './locate.js';
 export class Sky {
   constructor(video) { this.video = video; this.motion = []; this.orient = null; this.stream = null; }
 
-  /* Must run inside a tap: iOS asks for both permissions only then. */
-  async start() {
+  /* iOS asks for motion only inside a tap; the camera can start without one. */
+  async askMotion() {
     let motionOk = true;
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       try { motionOk = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch (e) { motionOk = false; }
       try { if (DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) {}
     }
+    this.listen();
+    return motionOk;
+  }
+  listen() {
+    if (this._onMotion) return;
     addEventListener('devicemotion', this._onMotion = e => {
       const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
       this.motion.push({ t: performance.now(), g: [g.x, g.y, g.z], rr: e.rotationRate ? [e.rotationRate.alpha, e.rotationRate.beta, e.rotationRate.gamma] : null });
       if (this.motion.length > 4000) this.motion.splice(0, 1000);
     });
-    addEventListener('deviceorientation', this._onOrient = e => { if (e.beta != null) this.orient = { beta: e.beta, gamma: e.gamma, t: performance.now() }; });
+    addEventListener('deviceorientation', this._onOrient = e => {
+      if (e.beta != null) this.orient = { beta: e.beta, gamma: e.gamma, alpha: e.alpha, heading: e.webkitCompassHeading ?? null, headingAcc: e.webkitCompassAccuracy ?? null, absolute: !!e.absolute, t: performance.now() };
+    });
+  }
+  async startVideo() {
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
     this.video.srcObject = this.stream; this.video.muted = true; this.video.playsInline = true;
     await this.video.play();
+  }
+  /* Must run inside a tap: iOS asks for both permissions only then. */
+  async start() {
+    const motionOk = await this.askMotion();
+    await this.startVideo();
     return { motionOk };
   }
 
   stop() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    removeEventListener('devicemotion', this._onMotion); removeEventListener('deviceorientation', this._onOrient);
     this.stream = null;
   }
 
@@ -41,7 +54,7 @@ export class Sky {
     const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
     const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d', { willReadFrequently: true });
     const sum = new Float32Array(w * h);
-    let frames = 0;
+    let frames = 0; const heads = [];
     const t0 = performance.now(), m0 = this.motion.length;
     const tStart = t0;
     await new Promise(done => {
@@ -51,6 +64,7 @@ export class Sky {
         const d = g.getImageData(0, 0, w, h).data;
         for (let i = 0, j = 0; i < sum.length; i++, j += 4) sum[i] += 0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2];
         frames++;
+        const o = this.orient; if (o && o.heading != null && now - o.t < 500) heads.push(o.heading);
         onTick && onTick(Math.max(0, seconds - (now - t0) / 1000));
         if (now - t0 >= seconds * 1000) return done();
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
@@ -62,7 +76,9 @@ export class Sky {
     // gravity over the same window
     const win = this.motion.slice(m0).filter(s => s.t >= tStart && s.t <= tEnd);
     const up = averageUp(win, this.orient);
-    return { lum: sum, w, h, frames, utcMs: Date.now() - (tEnd - tStart) / 2, ...up, samples: win.length };
+    // the compass over the same window (circular mean), for the map's arrow
+    const heading = heads.length ? (Math.atan2(heads.reduce((a, d) => a + Math.sin(d * Math.PI / 180), 0), heads.reduce((a, d) => a + Math.cos(d * Math.PI / 180), 0)) * 180 / Math.PI + 360) % 360 : null;
+    return { lum: sum, w, h, frames, utcMs: Date.now() - (tEnd - tStart) / 2, ...up, samples: win.length, heading };
   }
 }
 

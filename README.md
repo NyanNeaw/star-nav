@@ -6,10 +6,13 @@ every step can be repeated on a scientific calculator.
 
 **Open it:** https://nyanneaw.github.io/star-nav/ (open once online; after that it works offline)
 
-- **Camera:** 4 shots of the sky, turning 90° each time.
-- **Photo:** a night photo from the iPhone Camera app.
-- **Star angles:** typed altitudes of Polaris or any two stars.
-- **Also:** distance and direction to a destination, a step-by-step hand method (คิดเอง), and an accuracy simulator (จำลอง).
+Open it, point the phone at the sky and press ถ่ายฟ้า. Four shots, turning 90° each time, give an answer to about a kilometre
+(simulated; see the report). The answer names the nearest place, shows it on an offline map of Thailand as an error circle,
+and ดูวิธีคิด shows how that exact answer was worked out: a 40-second film or 12 steps with the real numbers.
+
+- **เครื่องมือ (tools):** a night photo from the Camera app, typed star angles, every step by hand on a scientific calculator,
+  an accuracy simulator, saved results, and a one-tap demo with simulated data for showing indoors.
+- **Settings:** Thai or English, red mode, air pressure and temperature, technical values.
 
 ## Layout
 
@@ -28,7 +31,7 @@ REAL, SIMULATED or NOT MEASURED. The other documents:
 | Document | Contents |
 |---|---|
 | [MATH_TH.md](star-nav-lab/MATH_TH.md) | Proofs and a worked example in Thai |
-| [TESTS.md](star-nav-lab/TESTS.md) | Tests that need a real iPhone or people |
+| [TESTS.md](star-nav-lab/TESTS.md) | Tests that need a real iPhone or people (none run yet) |
 | [DECISIONS.md](star-nav-lab/DECISIONS.md) | Decision log |
 | [star-nav-lab/README.md](star-nav-lab/README.md) | How to reproduce everything |
 
@@ -49,3 +52,6 @@ python3 -m http.server 8765
 | Earth rotation | IERS finals2000A |
 | Nutation | IAU 2000B; terms from ERFA (BSD-3) |
 | Gravity | GGMplus, Hirt et al. 2013, GRL 40:4279 |
+| Map and place names | © OpenStreetMap contributors, ODbL |
+| Magnetic declination | World Magnetic Model 2025 (NOAA/BGS), via pygeomag |
+| Fonts | Anuphan, Kanit, IBM Plex Mono (SIL Open Font License) |
