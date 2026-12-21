@@ -216,6 +216,24 @@
     // reduced motion: stills, one per part
     const Fc = await film(T, true); Fc.seek(1); const d1 = Fc.drawn.slice(); Fc.seek(2); const same = Fc.drawn.join() === d1.join();
     ck(cs, 'calm', 'reduced motion holds a still within a part', same ? 1 : 0, 1, 0);
+    // the step view (ดูทีละขั้น) draws with this film: each step a stretch of it, and three steps an extra from the solver's numbers
+    {
+      const { stepData, droppedPairs, refractionExample } = await import(base + 'js/methoddata.js');
+      const Sv = T.solve, ids = stepData(T).map(s => s.id), sp = F.stepSpans(ids);
+      ck(cs, 'steps', 'every step is a stretch of the film', sp.every(([a, b]) => a >= 0 && a <= b && b <= F.duration + 1e-9) ? ids.length : -1, 12, 0);
+      const has = (id, t, p, re) => { F.stepFrame(t, id, p); return F.drawn.some(x => x.includes(re)) ? 1 : 0; };
+      const [oA] = sp[ids.indexOf('odds')], [dA] = sp[ids.indexOf('distort')], [rA] = sp[ids.indexOf('refract')];
+      ck(cs, 'steps', `odds: P = 10^${Sv.logP.toFixed(1)} shown`, has('odds', oA, 1, `P = 10^${Sv.logP.toFixed(1)}`), 1, 0);
+      ck(cs, 'steps', `odds: ${Sv.k} of ${Sv.n} dots`, has('odds', oA, 1, `${Sv.k}`) * has('odds', oA, 1, `${Sv.n}`), 1, 0);
+      ck(cs, 'steps', `odds: ${droppedPairs(T).length} pairs dropped`, has('odds', oA, 0.3, `${droppedPairs(T).length}`), 1, 0);
+      const st = Sv.stages;
+      ck(cs, 'steps', `lens bend: miss before the first round ${st[0].rmsBefore.toFixed(2)} px`, has('distort', dA, 0.3, `${st[0].rmsBefore.toFixed(2)} px`), 1, 0);
+      st.forEach((q, i) => ck(cs, 'steps', `lens bend: round ${i + 1} ${q.rmsAfter.toFixed(2)} px`, [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85].some(p => has('distort', dA, p, `${q.rmsAfter.toFixed(2)} px`)) ? 1 : 0, 1, 0));
+      ck(cs, 'steps', `lens bend: final ${Sv.rms.toFixed(2)} px`, has('distort', dA, 1, `${Sv.rms.toFixed(2)} px`), 1, 0);
+      const ex = refractionExample(T), it = T.shot.iters;
+      ck(cs, 'steps', `refraction: ${ex.refrAs.toFixed(1)}″ at ${ex.alt.toFixed(1)}°`, has('refract', rA, 1, `${ex.refrAs.toFixed(1)}″`) * has('refract', rA, 1, `${ex.alt.toFixed(1)}°`), 1, 0);
+      ck(cs, 'steps', `refraction: pass ${it.length} ${it.at(-1).lat.toFixed(5)}, ${it.at(-1).lon.toFixed(5)}`, has('refract', rA, 1, `${it.at(-1).lat.toFixed(5)}, ${it.at(-1).lon.toFixed(5)}`), 1, 0);
+    }
   }
   /* ---------------------------------------------------------------- no tilt */
   {

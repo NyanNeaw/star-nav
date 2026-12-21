@@ -3,7 +3,7 @@
  "failedSolver": [],
  "rowsOnScreen": 101,
  "failedScreen": [],
- "filmChecks": 151,
+ "filmChecks": 163,
  "failedFilm": [],
  "noTiltEndsAsk": true,
  "errors": [],
@@ -3817,6 +3817,114 @@
    "case": "demo shot 4/4",
    "part": "calm",
    "what": "reduced motion holds a still within a part",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "every step is a stretch of the film",
+   "shown": 12,
+   "want": 12,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "odds: P = 10^-201.8 shown",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "odds: 69 of 120 dots",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "odds: 2 pairs dropped",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: miss before the first round 2.55 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: round 1 2.09 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: round 2 0.70 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: round 3 0.29 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: round 4 0.29 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "lens bend: final 0.29 px",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "refraction: 98.0″ at 29.2°",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "steps",
+   "what": "refraction: pass 6 16.99733, 101.28478",
    "shown": 1,
    "want": 1,
    "tol": 0,

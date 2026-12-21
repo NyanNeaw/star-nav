@@ -1,9 +1,11 @@
-/* "ดูทีละขั้น": one step at a time. Each step has its animation (the film's
-   own scene, looping), the formula, the user's real numbers and one sentence.
-   Back, next, or jump to any step; closing returns to the answer. */
+/* "ดูทีละขั้น": one step at a time. Each step plays its own stretch of the film
+   (the same world, camera and look), then holds and loops, beside the formula,
+   the user's real numbers and one sentence. Back, next, or jump to any step;
+   closing returns to the answer. */
 import { t, getLang } from './i18n.js';
 import { $, esc, icon, calm } from './ui.js';
-import { makeScenes } from './method.js';
+import { makeFilm } from './method.js';
+import { stepData } from './methoddata.js';
 
 const fmt = (v, unit, dp) => {
   if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return getLang() === 'th' ? 'ไม่มีข้อมูล' : 'not available';
@@ -21,18 +23,21 @@ export async function openSteps(trace, ctx, close) {
     </div>`;
   const cv = root.querySelector('.sv-cv');
   const box = cv.getBoundingClientRect();
-  const film = await makeScenes(cv, trace, ctx, { w: box.width, h: box.height, top: 0 });
-  film.bare = true;
-  window.__steps = film;
-  const n = film.ids.length;
+  const film = await makeFilm(cv, trace, ctx, { w: box.width, h: box.height, top: 0 });
+  const steps = stepData(trace), ids = steps.map(s => s.id);
+  if (trace.ok && !trace.shot) ids.push('ask');          // no tilt: stop at "which way is down?"
+  if (!trace.ok) ids.push('nomatch');
+  const span = film.stepSpans(ids);
+  window.__steps = { film, ids, steps, span };
+  const n = ids.length;
   let i = 0, t0 = performance.now(), raf = 0, dead = false;
   const chips = root.querySelector('.sv-chips');
-  chips.innerHTML = film.ids.map((id, k) => `<button role="tab" data-k="${k}" aria-label="${k + 1}">${String(k + 1).padStart(2, '0')}</button>`).join('');
+  chips.innerHTML = ids.map((id, k) => `<button role="tab" data-k="${k}" aria-label="${k + 1}">${String(k + 1).padStart(2, '0')}</button>`).join('');
   const show = k => {
     i = Math.max(0, Math.min(n - 1, k)); t0 = performance.now();
     chips.querySelectorAll('button').forEach((b, j) => { b.setAttribute('aria-selected', String(j === i)); b.classList.toggle('done', j < i); });
     chips.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' });
-    const st = film.steps[i], id = film.ids[i], th = getLang() === 'th';
+    const st = steps[i], id = ids[i], th = getLang() === 'th';
     let title = st?.title, text = st?.text, formula = st?.formula, rows = st?.rows || [];
     if (id === 'ask') { title = th ? 'ทางไหนคือข้างล่าง?' : 'Which way is down?'; text = th ? 'รูปนี้ไม่ได้บันทึกความเอียงของเครื่อง จึงหาจุดเหนือศีรษะไม่ได้ ชื่อดาวถูกต้อง แต่ยังบอกตำแหน่งไม่ได้ ถ่ายด้วยกล้องในแอป หรือใส่มุมเอียง β, γ ที่หน้าคำตอบ' : 'This picture has no record of the phone’s tilt, so the zenith can’t be found. Shoot with the in-app camera, or enter the tilt β, γ on the answer.'; formula = 'Z_sky = R · Z_cam   (Z_cam ?)'; rows = []; }
     if (id === 'nomatch') { title = th ? 'ยังจับคู่ดาวไม่ได้' : 'No match yet'; text = th ? 'จุดในภาพยังไม่ตรงกับสามเหลี่ยมใดในแคตตาล็อก ลองถ่ายตรงที่ฟ้ามืดและโล่งกว่านี้' : 'The dots matched no catalogue triangle. Try a darker, clearer patch of sky.'; formula = ''; rows = []; }
@@ -47,12 +52,18 @@ export async function openSteps(trace, ctx, close) {
     const nx = root.querySelector('[data-next]');
     nx.innerHTML = i === n - 1 ? `${esc(t('close'))}` : `${esc(t('next'))}${icon('chev')}`;
   };
-  // the step's scene, from the end of its camera move, looping with a hold at the end
+  // the step's stretch of the film at its own speed, then a hold, looping. A held moment (a = b)
+  // plays its extra over 4 s instead. Reduced motion: the end of the step, still.
+  let drawn = -1;
   const tick = now => {
     if (dead) return;
-    const [a, b] = film.span[i], d = b - a, play = d * 0.74 * (calm() ? 1 : 1.25), hold = 1.6;
-    const el = ((now - t0) / 1000) % (play + hold);
-    film.seek(a + d * (0.26 + 0.73 * Math.min(1, el / play)));
+    if (window.__steps.hold) { raf = requestAnimationFrame(tick); return; }   // the screenshot scripts hold a frame
+    const [a, b] = span[i], d = b - a, id = ids[i];
+    if (calm()) { if (drawn !== i) { film.stepFrame(b, id, 1); drawn = i; } }
+    else {
+      const play = d > 0 ? d : 4, hold = 1.6, el = ((now - t0) / 1000) % (play + hold), k = Math.min(1, el / play);
+      film.stepFrame(d > 0 ? a + d * k : a, id, d > 0 ? 1 : k);
+    }
     raf = requestAnimationFrame(tick);
   };
   chips.onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.k); };

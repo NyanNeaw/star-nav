@@ -20,6 +20,7 @@
    observer, so the dome surrounds it. */
 import { pixelToRay, rayToPixel, kabsch } from './solve.js';
 import { getLang } from './i18n.js';
+import { droppedPairs, refractionExample } from './methoddata.js';
 
 /* ------------------------------------------------------------ vectors */
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -419,7 +420,8 @@ export class Film {
     const F = this.facts, th = this.gast, kmw = EARTH_KM / RE, fov = 40;
     const L0 = this.earthPt(F.lat, F.lon, th), N0 = this._north(F.lat, F.lon), U0 = norm(sub(L0, [0, -RE, 0]));
     const ans = this.earthPt(F.aLat, F.aLon, th), Na = this._north(F.aLat, F.aLon), Ua = norm(sub(ans, [0, -RE, 0]));
-    const widthKm = w => w / kmw / (2 * Math.tan(fov / 2 * D2R) * aspect);     // the distance at which the screen is w km across
+    const usable = Math.max(0.3, (this.h - 104 - (this.o.top || 0)) / this.h);          // the height labels can use (D53)
+    const widthKm = w => w / kmw / (2 * Math.tan(fov / 2 * D2R) * Math.min(aspect, usable));   // the distance at which the screen's narrower usable side is w km across
     // the regional view: the one-shot circle and all the shots in view
     let spanKm = 2.3 * (F.sigmaOne ?? F.sigmaKm ?? 100);
     if (this.more) for (const [la, lo] of F.shots) spanKm = Math.max(spanKm, 2.6 * this._km(F.lat, F.lon, la, lo));
@@ -545,6 +547,85 @@ export class Film {
     if (this.calm) return this._still(t);
     this._frame(t, this.g);
   }
+  /* ---------------------------------------------------------- the step view (ดูทีละขั้น)
+     Each step is a stretch of this same film, played and held: [a, b] in film seconds. Three
+     steps are not spelled out by the film (the odds, the lens bend, refraction): they hold one
+     moment of it (a = b) and draw an extra in the same world, from the solver's own numbers. */
+  stepSpans(ids) {
+    const D = this.duration, more = this.more;
+    const S = {
+      light: [0, 4.5], detect: [4.5, 24.5], rays: [24.5, 29.2], triangles: [29.0, 35.8], lock: [34.6, 38.6],
+      odds: [40.6, 40.6], distort: [24.3, 24.3], gravity: [41.0, 46.0], refract: [46.0, 46.0], earth: [44.4, 49.2],
+      land: [48.6, more ? 53.6 : D], shots: more ? [53.6, D] : [D, D], ask: [40.9, D], nomatch: [24.5, D],
+    };
+    return ids.map(id => S[id] || [D, D]);
+  }
+  /* one frame for a step: film time t, the step's extra at p (0..1). Drawn directly, reduced motion or not */
+  stepFrame(t, id, p) { this.t = t = clamp(t, 0, this.duration); this.extra = { id, p }; this._frame(t, this.g); this.extra = null; }
+  _extra(id, p, tl) {
+    const T = this.T, S = T.solve || {}, g = this.g;
+    if (id === 'odds') {
+      // the pairs the check dropped fall away; the chance of the rest by luck
+      const dr = droppedPairs(T), fall = ss(ramp(p, 0.25, 0.6)), on = ramp(p, 0, 0.15);
+      let first = null;
+      for (const [im] of dr) {
+        if (!this.img[im]) continue;
+        const d = this.imgDir(im, this.camNow), s = this.P(d); if (!s) continue;
+        const q = [s[0], s[1] + 26 * fall], al = on * (1 - fall);
+        if (al > 0.01) { g.globalAlpha = al; g.strokeStyle = DIM; g.lineWidth = 1.2; g.beginPath(); g.moveTo(q[0] - 4, q[1] - 4); g.lineTo(q[0] + 4, q[1] + 4); g.moveTo(q[0] + 4, q[1] - 4); g.lineTo(q[0] - 4, q[1] + 4); g.stroke(); g.globalAlpha = 1; }
+        if (!first) first = q;
+      }
+      if (first) this.label(first, this.L(`ตัดออก ${dr.length} คู่`, `${dr.length} pairs dropped`), on * (1 - ramp(p, 0.6, 0.75)), { dx: 12, dy: 12, col: DIM });
+      const an = this.pairAnchor != null ? this.P(this.imgDir(this.pairs[this.pairAnchor].img, this.camNow)) : null;
+      const at = an ? [an[0], an[1]] : [this.w * 0.3, this.h * 0.6];
+      if (S.logP != null) this.label(at, `P = 10^${S.logP.toFixed(1)} · ${this.L(`ตรง ${S.k} จาก ${S.n} จุด`, `${S.k} of ${S.n} dots match`)}`, ramp(p, 0.4, 0.55), { dx: 12, dy: 40, col: ACC });
+    } else if (id === 'distort') {
+      // the lens's real bend (×20) on a grid over the picture; each pair's miss (×40) shrinking round by round
+      const st = S.stages || [], f = this.camNow?.f || this.camG.f, cam = this.camF, EX = 20, R40 = 40;
+      const k1 = (S.k1 || 0) * EX * ss(ramp(p, 0.05, 0.4));
+      const warp = (x, y) => { const X = (x - cam.cx) / cam.f, Y = (y - cam.cy) / cam.f, sc = 1 + k1 * (X * X + Y * Y); return [cam.cx + X * sc * cam.f, cam.cy + Y * sc * cam.f]; };
+      const at = (x, y) => this.P(this.planePt(x, y, f));
+      g.globalAlpha = 0.45 * ramp(p, 0, 0.12); g.strokeStyle = DIM; g.lineWidth = 1; g.beginPath();
+      for (let k = 0; k <= 6; k++) for (const horiz of [0, 1]) {
+        let on = false;
+        for (let j = 0; j <= 12; j++) { const s = at(...(horiz ? warp(T.w * j / 12, T.h * k / 6) : warp(T.w * k / 6, T.h * j / 12))); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); on = true; }
+      }
+      g.stroke(); g.globalAlpha = 1;
+      // the miss after each round, as the solver measured it: before the first, then round by round
+      const seq = [st[0]?.rmsBefore ?? S.rms, ...st.map(q => q.rmsAfter)].filter(x => x != null);
+      if (S.rms != null && Math.abs(seq.at(-1) - S.rms) > 1e-9) seq.push(S.rms);
+      const rN = seq.at(-1), kk = ramp(p, 0.3, 0.85) * (seq.length - 1), ri = Math.min(seq.length - 1, Math.round(kk));
+      const i0 = Math.floor(kk), sc = lerp(seq[i0], seq[Math.min(seq.length - 1, i0 + 1)], ss(kk - i0)) / Math.max(rN, 1e-6);
+      g.strokeStyle = ACC; g.lineWidth = 1.2; g.globalAlpha = ramp(p, 0.2, 0.32); g.beginPath();
+      for (const q of this.pairs) {
+        const s0 = this.img[q.img]; if (!s0 || q.dx == null) continue;
+        const a = at(s0[0], s0[1]), b = at(s0[0] + q.dx * R40 * sc, s0[1] + q.dy * R40 * sc); if (!a || !b) continue;
+        g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
+      }
+      g.stroke(); g.globalAlpha = 1;
+      const c = at(...warp(T.w, T.h * 0.3));
+      if (c) this.label([c[0], c[1]], this.L(`ความโค้งเลนส์ ×${EX}`, `Lens bend ×${EX}`), ramp(p, 0.1, 0.25), { dx: 12, dy: 0, col: DIM });
+      const c2 = at(T.w * 0.5, T.h * 0.62);
+      const rl = ri === 0 ? this.L('ก่อนปรับ', 'before') : this.L(`รอบ ${ri}`, `round ${ri}`);
+      if (c2 && rN != null) this.label([c2[0], c2[1]], this.L(`${rl} · คลาดเฉลี่ย ${seq[ri].toFixed(2)} px · ขยาย ×${R40}`, `${rl} · RMS miss ${seq[ri].toFixed(2)} px · ×${R40}`), ramp(p, 0.25, 0.4), { dx: -40, dy: 0, col: ACC });
+    } else if (id === 'refract' && T.shot) {
+      // every star used, from where the air shows it (higher, ×120) down to where it is
+      const EX = 120, slide = ss(ramp(p, 0.15, 0.6)), ex = refractionExample(T);
+      let exAt = null;
+      for (const r of T.shot.refraction || []) {
+        if (!this.img[r.img]) continue;
+        const d = this.imgDir(r.img, this.camNow), h = Math.asin(clamp(d[1], -1, 1)), az = Math.atan2(d[0], -d[2]);
+        const dir = hh => [Math.sin(az) * Math.cos(hh), Math.sin(hh), -Math.cos(az) * Math.cos(hh)];
+        const lift = r.refrAs / 3600 * D2R * EX, seen = dir(h + lift), q = dir(h + lift * (1 - slide));
+        this.line(seen, dir(h), ACC, 1, 0.4 * ramp(p, 0.05, 0.15));
+        this.star(q, 2, ramp(p, 0, 0.1), true);
+        if (ex && r.img === ex.img) exAt = seen;
+      }
+      if (exAt && ex) this.label(exAt, this.L(`ขยาย ×${EX} · จริง ${ex.refrAs.toFixed(1)}″ ที่มุมเงย ${ex.alt.toFixed(1)}°`, `×${EX} · real ${ex.refrAs.toFixed(1)}″ at ${ex.alt.toFixed(1)}° up`), ramp(p, 0.1, 0.25), { dx: 14, dy: -16, col: ACC });
+      const it = T.shot.iters || [], n = Math.max(1, Math.ceil(ramp(p, 0.6, 0.95) * it.length)), last = it[n - 1];
+      if (last) this.label([0, 0, 0], this.L(`รอบ ${n} · ${last.lat.toFixed(5)}, ${last.lon.toFixed(5)}`, `Pass ${n} · ${last.lat.toFixed(5)}, ${last.lon.toFixed(5)}`), ramp(p, 0.6, 0.7), { dx: 16, dy: 20, col: INK });
+    }
+  }
   /* reduced motion: one still per part, crossfading */
   _still(t) {
     const n = this.parts.length, d = this.duration / n, k = Math.min(n - 1, Math.floor(t / d)), x = (t - k * d) / d;
@@ -581,6 +662,7 @@ export class Film {
       if (ok) this._down(tl);
     }
     if (tilt) this._land(t, mapA);
+    if (this.extra) this._extra(this.extra.id, this.extra.p, tl);
     this._labels();
     this._chrome(t, mapA);
     this.g = keep;

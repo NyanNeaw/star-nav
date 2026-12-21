@@ -4,7 +4,6 @@
 import { t, getLang } from './i18n.js';
 import { $, esc, icon, calm } from './ui.js';
 import { Film } from './film.js';
-import { Scenes } from './scenes.js';
 import { loadWorld } from './world.js';
 import { loadMap, MapView } from './map.js';
 
@@ -58,15 +57,6 @@ export async function makeFilm(canvas, trace, ctx, opts = {}) {
   f.resize(w, h, dpr);
   return f;
 }
-/* the step view's scenes */
-export async function makeScenes(canvas, trace, ctx, opts = {}) {
-  const { w, h, dpr, map } = await prep(trace, ctx, opts);
-  try { await document.fonts.load('900 40px Kanit'); } catch (e) { /* the fallback font still reads */ }
-  const f = new Scenes(canvas, trace, ctx.frame || null, { style: opts.style || 'dome', calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
-  f.resize(w, h, dpr);
-  return f;
-}
-
 /* The demo plays the film on its own (the judge tapped "the whole story");
    it closes itself at the end and resolves. */
 let closer = null;

@@ -296,7 +296,7 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 - **Map** (D41, D42): the offline OSM map of Thailand, the position as an error circle, never a dot. A tap drops a pin with the
   nearest place, km ± σ, bearing and an arrow that turns with the phone, corrected by the star fix (or the WMM declination);
   inside the circle it says "คุณอาจอยู่ที่นั่นแล้ว". Dragging and pinching never drop a pin.
-- **Method view** (D36–D39, D49–D56): never autoplays. ดูวิธีคิด → ดูแบบหนัง or ดูทีละขั้น.
+- **Method view** (D36–D39, D49–D61): never autoplays. ดูวิธีคิด → ดูแบบหนัง or ดูทีละขั้น.
   - **The film** is one unbroken camera move through one 3D world, 63 s for four shots (D50–D59). It pushes into one of the photo's
     stars until its pixels are squares and raises them as a height map with the real background and 5σ threshold rising like
     water. Then it pulls back and tilts until the whole photo is terrain: every detected star a peak of its own pixels, the
@@ -306,8 +306,11 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
     solver's rotation and scale and locks on. The dome then surrounds the Earth: gravity and the point overhead, the Earth turned
     to the time of the shot, and that one shot landing (labelled as one shot, with its ±111 km). The camera dives into the map,
     the other shots land around it, the points close in as the shared tilt error is taken out, and the circle shrinks to ±1.35 km.
-  - **ดูทีละขั้น** has 12 steps, each with a drawing, the formula, that photo's numbers and one sentence; back, next, jump; closing
-    returns to the answer as it was.
+  - **ดูทีละขั้น** has 12 steps, each beside the formula, that photo's numbers and one sentence; back, next, jump; closing returns
+    to the answer as it was. Each step plays its own stretch of the film, in the same world and look, then holds and loops (D61).
+    For the three steps the film doesn't spell out, it holds one moment and draws an extra from the solver's numbers: the pairs
+    the check dropped and the real P (odds), the lens's bend ×20 and each round's miss (lens bend), and every star's refraction
+    ×120 with the six passes (refraction).
 
   Every value in the film is checked against the solver. Exaggerations are labelled. Without a tilt it stops at "which way is
   down?". Saved results reopen it offline.
@@ -321,7 +324,7 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 
 | Check | Script | Result |
 |---|---|---|
-| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 151 film checks (pixels, the whole-photo terrain, centroids, rotation, scale, lock, decoys, Earth, each shot's landing, the corrected points, the shrinking circle, the map fade, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
+| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 163 film checks (pixels, the whole-photo terrain, centroids, rotation, scale, lock, decoys, Earth, each shot's landing, the corrected points, the shrinking circle, the map fade, the step view's extras, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
 | Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 63.2 s film with map |
 | Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
 | Loads with no errors | `shots/smoke.cjs` | pass |
@@ -338,7 +341,7 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 | `film-th-simulated-notilt.mp4` | The film for a shot without tilt: it ends asking which way is down | `shots/film_video.cjs --notilt` |
 | `steps-th-simulated.mp4` | Step by step: answer → ดูวิธีคิด → 12 steps → a jump back → close to the answer | `shots/steps_video.cjs` |
 | `demo-th-simulated.mp4` | The one-tap demo, real time | `shots/demo_video.cjs` |
-| `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 of the first film (now the step view's scenes) | an earlier `film_video.cjs --style` |
+| `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 of the first film (the old scenes, since replaced by the film in the step view, D61) | an earlier `film_video.cjs --style` |
 
 The step and demo videos are recorded in real time in headless Chromium, so a stutter in them says nothing about an iPhone.
 
