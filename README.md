@@ -8,7 +8,7 @@ every step can be repeated on a scientific calculator.
 
 Open it, point the phone at the sky and press ถ่ายฟ้า. Four shots, turning 90° each time, give an answer to about a kilometre
 (simulated; see the report). The answer names the nearest place, shows it on an offline map of Thailand as an error circle,
-and ดูวิธีคิด shows how that exact answer was worked out: a 49-second film in one unbroken shot, or 12 steps with the real numbers.
+and ดูวิธีคิด shows how that exact answer was worked out: a 63-second film in one unbroken shot, or 12 steps with the real numbers.
 
 - **เครื่องมือ (tools):** a night photo from the Camera app, typed star angles, every step by hand on a scientific calculator,
   an accuracy simulator, saved results, and a one-tap demo with simulated data for showing indoors.

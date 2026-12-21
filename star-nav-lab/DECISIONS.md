@@ -436,3 +436,62 @@ to 1×, with the map following. Played live this way (`shots/film_play.cjs`), th
 2898 frames late (1.2%, most of them in the first 16 s before the drop to 1.5× takes hold), and the no-tilt film at 58.9, with
 one 283 ms stall. A phone that draws canvas on its GPU should stay at 2×. T13 now also records which
 resolution the film ended at.
+
+**D57. The whole photo as terrain.** After the close-up of one star, the height map no longer flattens. The camera pulls back and
+tilts to 24° above the photo, and the whole picture becomes terrain:
+- **Every detected star rises as its own peak**, from its own pixels. The trace now keeps a window of r = 3–6 px around each
+  detection (`T.peaks`), so each peak has its real shape. The checks compare all 200 windows (27,504 pixels) with the luminance
+  the detector used: worst difference 0.
+- **The floor between the peaks is every 8th pixel** of the same luminance. That is enough to show the noise as small bumps, and
+  it is labelled "สัญญาณรบกวน · แสดงทุก 8 px". Floor samples inside a star's window take the local background, so a peak is drawn
+  once.
+- **The threshold plane spans the whole photo**: background + 5σ from the detector's own 32-px grid, interpolated as the detector
+  does it. The faint bumps stay under it and only the peaks above it are lit. The water touches each peak within 0.04 of the
+  detector's threshold. Its label is "เกณฑ์ 5σ ทั่วทั้งภาพ".
+- **Heights are stretched ×59 while the whole photo is shown**, or the faint peaks would be invisible at that distance. The factor
+  comes from the threshold (it makes the median threshold 2.2% of the photo's height), grows smoothly from ×1 of the close-up,
+  and is labelled "ความสูงขยาย ×59".
+- **Then each peak shrinks into one bright point at the detector's centroid** (checked to 10⁻⁴ px), while the terrain settles flat
+  around it. The points become the photo's dots, in the same shot.
+
+Drawing it at 60 frames a second: the hero star keeps its pixel columns while it is big on screen, then crossfades to rows. Every
+peak is drawn as stepped ridgeline rows of its own window, and a star smaller than a pixel on screen as one silhouette. Floor rows
+are thinned so they stay at least 4 px apart on screen (this is the "lower resolution far away"). All rows are batched into a
+few paths per frame, with lines one device pixel wide. The photo itself is not drawn while it is under the terrain.
+
+**D58. One shot, then the others.** The line now lands with the label "16.9973° N 101.2858° E · ภาพเดียว". As the camera dives,
+that shot's own error circle appears, ±111 km (the solver's σ for that shot alone). Still in the same shot:
+1. The other three shots land around it, each at its own zenith (from its own trace, at its own time). The label is
+   "อีก 3 ภาพ · หันเครื่องไปทางอื่น".
+2. The points slide to where they land once the tilt error that all the shots share is taken out (0.31°, the session's fit).
+   These points come from the solver: `solveSession` now also returns each shot's corrected position, which the solve itself
+   does not use. The checks recompute each one from the fit and find it within 0.005 km. Each of them was about 70 km from the
+   answer alone and is 0.06–0.12 km from it once corrected. The label is "หักความเอียงคลาด 0.31° ที่ทุกภาพมีร่วมกัน".
+3. The circle shrinks, in log radius, from 111 km to the final ±1.35 km while its centre moves to the answer. The label
+   "±1.35 กม. · 4 ภาพ" fades in.
+
+With one shot only, the film stops at that shot's landing and its real ±111 km circle, labelled "1 ภาพ", with
+"หมุนเครื่องแล้วถ่ายเพิ่ม วงจะเล็กลง" (turn the phone and take more and the circle shrinks).
+
+**D59. From globe to map as a dive.** The map used to replace the globe in about half a second. Now:
+- The camera turns to look straight down, with north up, and descends on a steady logarithmic path: 9,000 km across, then
+  2,800 km, then 700 km, then the region.
+- The map fades in as the view narrows from 2,400 km to 700 km across. It is drawn at the camera's own scale and centre, so the
+  globe's coastlines run into the map's.
+- That takes about 0.9 s (54 frames), with no frame changing the map's opacity by more than 2.6%. The checks hold this at
+  ≤ 4% per frame and 60 ± 30 frames.
+
+The film is now 63.2 s with tilt and more than one shot, 55.4 s with one shot, and 47 s with no tilt.
+
+**D60. Frame cost of the longer film.** Measured as in D56 (headless Chromium, CPU drawing, 4 cores; a proxy, T13 is the
+iPhone). Repeated runs on this machine vary by about 30% with no code change, so these are ranges:
+- At 2×, the film takes 10.4–13.4 ms per frame at the median and 25–33 ms at the 95th percentile.
+- The heaviest parts are the close-up terrain and its centroid (p50 20–34 ms) and the moment the photo comes back under the
+  flattening terrain at 21–22 s. There the tilted photo is drawn as up to 128 perspective pieces.
+- Drawing the copy of the photo nearest in size without smoothing, when it is within 0.85–1.4× of 1:1, cut that from about 26 to
+  20 ms. It looks the same.
+- The map during the dive costs 20–26 ms while it fades in.
+
+Played live with the resolution drop of D56, the 63 s film ran at 57.9–58.1 frames a second, with 105–124 of about 3,700 frames
+late (3%), mostly at 5–22 s and 51–53 s, and the no-tilt film at 57.6–58.0. Most of this cost is filling pixels on the CPU, which an
+iPhone does on its GPU. Whether it holds 60 there is still T13.

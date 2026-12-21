@@ -27,6 +27,26 @@ function starPatch(lum, w, h, stars, k, prefer, r = 7) {
   return { i: pick, r, x0: q.px - r, y0: q.py - r, px, peakX: q.px, peakY: q.py, wx: q.wx, wy: q.wy, rad: 3, bg: q.bg, sg: q.sg, k, thr: q.bg + k * q.sg, x: q.x, y: q.y };
 }
 
+/* Every detected star's own pixels, and the whole picture sampled sparsely,
+   for the film's terrain. For each star (in T.detect.stars order): the window
+   centre (the last centroid window, so the centroid can be recomputed from
+   these pixels), its half-size r (3 to 6, enough for the pixels the detector
+   counted), the peak pixel, and the background and noise the detector used.
+   Brightness x 100, rounded, as little-endian Uint16 in base64; 65535 = off
+   the picture. The floor is every `step`-th pixel of the whole picture. */
+function b64(u16) { const b = new Uint8Array(u16.buffer); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function starPeaks(lum, w, h, stars, k, step = 8) {
+  const head = [], vals = [], at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 65535 : Math.round(lum[y * w + x] * 100));
+  for (const q of stars) {
+    const r = Math.max(3, Math.min(6, Math.ceil(Math.sqrt(q.npix / Math.PI)) + 1));
+    head.push([q.wx, q.wy, r, q.px, q.py, r6(q.bg), r6(q.sg)]);
+    for (let y = q.wy - r; y <= q.wy + r; y++) for (let x = q.wx - r; x <= q.wx + r; x++) vals.push(at(x, y));
+  }
+  const ox = step >> 1, oy = step >> 1, nx = Math.ceil((w - ox) / step), ny = Math.ceil((h - oy) / step), fl = new Uint16Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) fl[j * nx + i] = at(ox + i * step, oy + j * step);
+  return { k, stars: head, px: b64(Uint16Array.from(vals)), floor: { step, ox, oy, nx, ny, px: b64(fl) } };
+}
+
 export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session, prefix, dov, lum }) {
   const T = { v: 1, kind: m.kind || (m.lum ? 'camera' : 'photo'), simulated: !!m.simulated, w: m.w, h: m.h, utcMs: m.utcMs };
   // 2. detection
@@ -34,8 +54,9 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   const med = a => { const b = Float32Array.from(a).sort(); return b[b.length >> 1]; };
   T.detect = { k: m.sigma ?? 5, cell: G.cell, gx: G.gx, gy: G.gy, bg: Array.from(G.bg, x => Math.round(x * 10) / 10), sg: Array.from(G.sg, x => Math.round(x * 100) / 100),
     bgMed: med(G.bg), sgMed: med(G.sg), n: det.stars.length,
-    stars: det.stars.slice(0, 120).map(q => [Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.flux), Math.round(q.snr * 10) / 10, q.npix]) };
+    stars: det.stars.map(q => [Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.flux), Math.round(q.snr * 10) / 10, q.npix]) };
   T.patch = lum ? starPatch(lum, m.w, m.h, det.stars, T.detect.k, ps.ok && ps.hyp ? ps.hyp.img : null) : null;
+  T.peaks = lum ? starPeaks(lum, m.w, m.h, det.stars, T.detect.k) : null;
   if (!ps.ok) { T.ok = false; T.reason = ps.reason; return T; }
   T.ok = true;
   // 3-7. plate solve
@@ -85,7 +106,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   }
   // 12. the session
   if (shots) {
-    T.session = { shots: shots.map(q => ({ lat: deg(q.lat), lon: deg(q.lon), axisAz: deg(q.axisAz), axisAlt: deg(q.axisAlt), n: q.n })),
+    T.session = { shots: shots.map(q => { const g = dov ? dov.toGeodetic(deg(q.lat), deg(q.lon)) : { lat: deg(q.lat), lon: deg(q.lon) }; return { lat: deg(q.lat), lon: deg(q.lon), latG: g.lat, lonG: g.lon, axisAz: deg(q.axisAz), axisAlt: deg(q.axisAlt), n: q.n }; }),
       prefix: (prefix || []).map((a, k) => a && { n: k + 1, lat: a.lat, lon: a.lon, sigmaKm: a.sigmaKm, turned: a.turned, tiltDeg: a.tiltDeg }),
       final: session };
   }

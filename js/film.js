@@ -115,7 +115,7 @@ export class Film {
     this._keys(); this._stills = null;
     const mv = this.o.map && this.o.map.view; if (mv && mv.fixed && mv.fixed.dpr !== dpr) { mv.fixed = { ...mv.fixed, dpr }; mv.resize(); }   // the map follows the film's resolution
     // the "n matched" label sits by the matched star lowest on screen as the catalogue locks
-    let lo = -1; if (this.ok) this._cam(34.2);
+    let lo = -1; if (this.ok) this._cam(40.7);
     if (this.ok) this.pairs.forEach((q, k) => { const s = this.P(this.imgDir(q.img, this.camF)); if (s && s[0] > 60 && s[0] < this.w - 120 && s[1] < this.h - 110 && (lo < 0 || s[1] > this.P(this.imgDir(this.pairs[lo].img, this.camF))[1])) lo = k; });
     this.pairAnchor = lo < 0 ? null : lo;
   }
@@ -189,10 +189,61 @@ export class Film {
       const seen = new Set([h.img.join()]);
       this.tried = (S.tested || []).map(q => q.img).filter(q => { const k = q.join(); if (seen.has(k) || q.some(i => !this.img[i])) return false; seen.add(k); return true; }).slice(0, 3);
     }
+    this._peaks();
+    // the other shots of the session: this one is the last; more than one, turned round, gives the shared answer
+    const ss = T.session;
+    this.more = !!(ss && ss.shots.length > 1 && ss.final && ss.final.turned && ss.final.fixed);
     this.glowW = glow('236,238,240'); this.glowA = glow('255,176,32');
     // the Earth turns to the moment of the shot: Greenwich apparent sidereal time
     this.gast = T.time ? T.time.gastDeg : 0;
   }
+
+  /* Every detection's own pixels and the picture's floor (T.peaks, js/trace.js),
+     for the whole-picture terrain. Brightness, exactly as the detector saw it. */
+  _peaks() {
+    const T = this.T, Q = T.peaks, G = T.detect;
+    this.pk = null;
+    if (!Q || !this.patch) return;
+    const dec = b64 => { const b = atob(b64), u8 = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i); return new Uint16Array(u8.buffer); };
+    // the detector's background and noise, between its cell centres (detect.js sampleGrid)
+    const grid = (a, x, y) => {
+      const fx = Math.min(Math.max(x / G.cell - 0.5, 0), G.gx - 1), fy = Math.min(Math.max(y / G.cell - 0.5, 0), G.gy - 1);
+      const x0 = Math.min(fx | 0, Math.max(0, G.gx - 2)), y0 = Math.min(fy | 0, Math.max(0, G.gy - 2)), x1 = Math.min(x0 + 1, G.gx - 1), y1 = Math.min(y0 + 1, G.gy - 1), tx = fx - x0, ty = fy - y0;
+      return (a[y0 * G.gx + x0] * (1 - tx) + a[y0 * G.gx + x1] * tx) * (1 - ty) + (a[y1 * G.gx + x0] * (1 - tx) + a[y1 * G.gx + x1] * tx) * ty;
+    };
+    this.bgAt = (x, y) => grid(G.bg, x, y);
+    this.thrAt = (x, y) => grid(G.bg, x, y) + Q.k * grid(G.sg, x, y);
+    const v = dec(Q.px), stars = []; let o = 0;
+    Q.stars.forEach(([wx, wy, r, px, py, bg, sg], j) => {
+      const n = 2 * r + 1, vals = new Float32Array(n * n);
+      for (let i = 0; i < n * n; i++) vals[i] = v[o + i] === 65535 ? bg : v[o + i] / 100;
+      o += n * n;
+      // seen from the bottom of the picture: the tallest pixel of each column of the window
+      const prof = new Float32Array(n);
+      for (let i = 0; i < n; i++) { let m = 0; for (let jj = 0; jj < n; jj++) m = Math.max(m, vals[jj * n + i]); prof[i] = m; }
+      stars.push({ j, wx, wy, r, n, x0: wx - r, y0: wy - r, vals, prof, px, py, bg, sg, thr: bg + Q.k * sg, peak: Math.max(...prof), x: this.img[j] ? this.img[j][0] : wx, y: this.img[j] ? this.img[j][1] : wy });
+    });
+    // the floor: every step-th pixel; inside a detection's window that star's own pixels stand instead
+    const F = Q.floor, fv = dec(F.px), fl = new Float32Array(F.nx * F.ny), fb = new Float32Array(F.nx * F.ny), ft = new Float32Array(F.nx * F.ny);
+    const rows = new Uint8Array(F.ny);
+    for (let jj = 0; jj < F.ny; jj++) for (let i = 0; i < F.nx; i++) {
+      const k = jj * F.nx + i, x = F.ox + i * F.step, y = F.oy + jj * F.step;
+      fb[k] = this.bgAt(x, y); ft[k] = this.thrAt(x, y);
+      fl[k] = fv[k] === 65535 ? fb[k] : fv[k] / 100;
+    }
+    for (const q of stars) {
+      const i0 = Math.max(0, Math.ceil((q.x0 - 0.5 - F.ox) / F.step)), i1 = Math.min(F.nx - 1, Math.floor((q.x0 + q.n - 0.5 - F.ox) / F.step));
+      const j0 = Math.max(0, Math.ceil((q.y0 - 0.5 - F.oy) / F.step)), j1 = Math.min(F.ny - 1, Math.floor((q.y0 + q.n - 0.5 - F.oy) / F.step));
+      for (let jj = j0; jj <= j1; jj++) for (let i = i0; i <= i1; i++) fl[jj * F.nx + i] = fb[jj * F.nx + i];
+    }
+    for (let jj = 0; jj < F.ny; jj++) for (let i = 0; i < F.nx; i++) if (fl[jj * F.nx + i] > ft[jj * F.nx + i]) rows[jj] = 1;   // a bump over the threshold the detector did not keep
+    this.pk = { k: Q.k, stars, floor: { ...F, v: fl, bg: fb, thr: ft, over: rows }, hero: stars.find(q => q.j === this.patch.i) || null };
+    // how much the heights are stretched to see the whole picture: the typical threshold stands 3% of the picture's height
+    const thrMed = G.bgMed + Q.k * G.sgMed;
+    this.Emax = Math.max(1, Math.round(0.022 * T.h / (thrMed * this.hs)));
+  }
+  /* the stretch of the heights at time t */
+  _E(t) { return this.pk ? Math.exp(Math.log(this.Emax) * ramp(t, 14.6, 18.8)) : 1; }
 
   /* where things are */
   planePt(x, y, f = this.camG.f) { return mul(mxv(this.M, [x - this.camG.cx, y - this.camG.cy, f]), -this.DP / this.camG.f); }
@@ -215,7 +266,14 @@ export class Film {
     if (h) { F.fGuess = h.fGuess; F.turn = rotAngle(h.R0); F.scale = h.scale; this.decoys = this._decoys(); F.decoyScale = this.decoys.map(d => d.sc); }
     if (T.ok) F.nPairs = this.pairs.length;
     if (T.zenith) { F.ra = T.zenith.ra; F.dec = T.zenith.dec; F.lat = T.zenith.latG; F.lon = T.zenith.lonG; F.gast = T.time.gastDeg; F.utc = new Date(T.time.utcMs).toISOString().slice(11, 19); }
-    if (T.session?.final) { F.sigmaKm = T.session.final.sigmaKm; F.nShots = T.session.shots.length; F.aLat = T.session.final.lat; F.aLon = T.session.final.lon; }
+    if (T.session?.final) {
+      const ss = T.session;
+      F.sigmaKm = ss.final.sigmaKm; F.nShots = ss.shots.length; F.aLat = ss.final.lat; F.aLon = ss.final.lon;
+      F.sigmaOne = ss.prefix?.[0]?.sigmaKm ?? (ss.shots.length === 1 ? ss.final.sigmaKm : null);   // one shot alone: the app's error for an un-turned answer
+      if (this.more) { F.tiltDeg = ss.final.tiltDeg; F.shots = ss.shots.map(q => [q.latG ?? q.lat, q.lonG ?? q.lon]); F.fixed = ss.final.fixed; }
+    }
+    if (this.pk) { F.Emax = this.Emax; F.floorStep = T.peaks.floor.step; }
+    if (F.nShots) { F.oneShot = 1; F.nOther = F.nShots - 1; }
     this.facts = F;
     const L = (a, b) => this.L(a, b), f = (v, d) => v.toFixed(d), ns = (v, p, n) => `${f(Math.abs(v), 4)}° ${v >= 0 ? p : n}`;
     const km = s => (s < 10 ? f(s, 2) : f(s, 0));
@@ -235,7 +293,14 @@ export class Film {
       gravity: L('แรงโน้มถ่วง', 'Gravity'),
       zenith: F.ra != null && L(`จุดเหนือศีรษะ · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`, `Straight overhead · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`),
       spin: F.gast != null && L(`เวลาถ่าย ${F.utc} UTC · โลกหมุน ${f(F.gast, 2)}°`, `Shot at ${F.utc} UTC · Earth turned ${f(F.gast, 2)}°`),
-      here: F.lat != null && `${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')}`,
+      here: F.lat != null && L(`${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')} · ภาพเดียว`, `${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')} · one shot`),
+      circleOne: F.sigmaOne != null && L(`±${km(F.sigmaOne)} กม. · 1 ภาพ`, `±${km(F.sigmaOne)} km · 1 shot`),
+      oneMore: L('หมุนเครื่องแล้วถ่ายเพิ่ม วงจะเล็กลง', 'Turn the phone and shoot again to shrink it'),
+      others: F.nShots > 1 && L(`อีก ${F.nShots - 1} ภาพ · หันเครื่องไปทางอื่น`, `${F.nShots - 1} more shots · phone turned`),
+      tilt: F.tiltDeg != null && L(`หักความเอียงคลาด ${f(F.tiltDeg, 2)}° ที่ทุกภาพมีร่วมกัน`, `Shared tilt error ${f(F.tiltDeg, 2)}° taken out`),
+      stretch: F.Emax != null && L(`ความสูงขยาย ×${F.Emax}`, `Height ×${F.Emax}, exaggerated`),
+      thrAll: P && L(`เกณฑ์ ${F.k}σ ทั่วทั้งภาพ`, `${F.k}σ threshold, whole photo`),
+      noise: L(`สัญญาณรบกวน · แสดงทุก ${T.peaks?.floor?.step ?? 8} px`, `Noise · every ${T.peaks?.floor?.step ?? 8}th px shown`),
       circle: F.sigmaKm != null && L(`±${km(F.sigmaKm)} กม. · ${F.nShots} ภาพ`, `±${km(F.sigmaKm)} km · ${F.nShots} shots`),
       ask: L('ทางไหนคือข้างล่าง?', 'Which way is down?'),
       askSub: L('รูปนี้ไม่ได้บันทึกความเอียงของเครื่อง', 'This photo has no record of the tilt'),
@@ -245,12 +310,17 @@ export class Film {
 
   /* ---------------------------------------------------------- the parts */
   _plan() {
-    const parts = [['push', 0, 4.5], ['terrain', 4.5, 11], ['centre', 11, 14], ['detect', 14, 18]];
-    if (!this.ok) parts.push(['nomatch', 18, 21.5]);
+    const parts = [['push', 0, 4.5], ['terrain', 4.5, 11], ['centre', 11, 14], ['field', 14, 20.5], ['detect', 20.5, 24.5]];
+    if (!this.ok) parts.push(['nomatch', 24.5, 28]);
     else {
-      parts.push(['rays', 18, 22.5], ['match', 22.5, 34.4]);
-      if (this.tilt) parts.push(['earth', 34.4, 38.2], ['land', 38.2, 48.6]);
-      else parts.push(['ask', 34.4, 40.5]);
+      parts.push(['rays', 24.5, 29], ['match', 29, 40.9]);
+      if (!this.tilt) parts.push(['ask', 40.9, 47]);
+      else {
+        parts.push(['earth', 40.9, 44.7], ['land', 44.7, 49.4], ['descend', 49.4, 53.6]);
+        // more shots: they land around this one, the shared tilt error comes out, and the circle shrinks
+        if (this.more) parts.push(['shots', 53.6, 58.4], ['final', 58.4, 63.2]);
+        else parts.at(-1)[2] = 55.4;
+      }
     }
     this.parts = parts.map(([id, a, b]) => ({ id, a, b }));
     this.duration = parts.at(-1)[2];
@@ -291,47 +361,99 @@ export class Film {
     pos(7.4, add(sp, mul(hv, 2.2 * u)), 38 * u, 42); pos(10.6, add(sp, mul(hv, 1.6 * u)), 35 * u, 42);
     // 3. the centre: a little higher, to see the dot slide
     ori(13.2, ob(0.82, 0.42, -0.4), hv); pos(13.2, cen, 25 * u, 42);
-    // 4. back out to the whole picture
-    ori(17.4, ob(0.97, 0.12, -0.2), pu);
-    zoom(13.4, 17.6, { tg: cen, dist: 25 * u, fov: 42 }, { tg: Pc, dist: d0 * 1.05, fov: 42 }, cen);
-    if (!this.ok) { ori(21.5, ob(0.97, 0.12, -0.2), pu); pos(21.5, Pc, d0 * 1.12, 42); return this._path(O, Q); }
+    // 4. back out, the heights still up: the whole picture becomes terrain, seen from below its bottom edge
+    const n = hv, eyDir = norm(sub(this.planePt(0, 1), this.planePt(0, 0))), exDir = norm(sub(this.planePt(1, 0), this.planePt(0, 0)));
+    const at0 = (x, y, hh) => add(this.planePt(x, y), mul(n, hh * u));
+    const el = 24 * D2R, backF = norm(add(add(mul(n, Math.sin(el)), mul(eyDir, Math.cos(el))), mul(exDir, -0.14)));
+    const upF = n;
+    const lift = this.pk ? this.Emax * this.hs : 1;
+    const tgF = at0(T.w / 2, T.h * 0.42, (this.pk ? T.detect.bgMed + 5 * T.detect.sgMed : 0) * lift * 1.2);
+    // the far corners and the close-up star's top in the frame; the near edge may run off the bottom
+    const fitPts = [at0(-0.5, -0.5, 0), at0(T.w - 0.5, -0.5, 0), at0(T.w * 0.12, T.h * 0.8, 0), at0(T.w * 0.88, T.h * 0.8, 0), at0(this.starXY[0], this.starXY[1], (this.pmax || 0) * lift)];
+    const dF = this._fit(backF, upF, tgF, 42, fitPts, 0.97);
+    if (this.pk) {
+      ori(16.2, norm(add(ob(0.7, 0.6, -0.1), mul(backF, 0.6))), hv);
+      ori(18.9, backF, upF);
+      ori(20.5, norm(add(backF, mul(exDir, 0.08))), upF);
+      zoom(13.6, 18.9, { tg: cen, dist: 25 * u, fov: 42 }, { tg: tgF, dist: dF, fov: 42 }, cen, 9);
+      pos(20.5, tgF, dF * 0.97, 42);
+    } else {
+      ori(18.9, ob(0.97, 0.12, -0.2), pu);
+      zoom(13.6, 18.9, { tg: cen, dist: 25 * u, fov: 42 }, { tg: Pc, dist: d0 * 1.05, fov: 42 }, cen);
+      pos(20.5, Pc, d0 * 1.06, 42);
+    }
+    // the peaks shrink into their centres; the camera rises to face the picture
+    ori(24.0, ob(0.97, 0.12, -0.2), pu);
+    pos(24.2, Pc, d0 * 1.05, 42);
+    if (!this.ok) { ori(28, ob(0.97, 0.12, -0.2), pu); pos(28, Pc, d0 * 1.12, 42); return this._path(O, Q); }
+    const D = 6.5;     // everything after this point runs 6.5 s later than the parts before the terrain grew
     // 5. round to the side: the sensor behind the lens, rays out to the sky
-    ori(20.6, add(add(mul(sd, 0.85), mul(Y, 0.22)), mul(a, -0.38)), Y);
-    pos(20.6, mul(a, -0.03), 0.36, 50);
-    ori(23.0, add(add(mul(sd, 0.82), mul(Y, 0.3)), mul(a, -0.2)), Y);
-    pos(23.0, mul(a, 0.42), 1.05, 56);
+    ori(20.6 + D, add(add(mul(sd, 0.85), mul(Y, 0.22)), mul(a, -0.38)), Y);
+    pos(20.6 + D, mul(a, -0.03), 0.36, 50);
+    ori(23.0 + D, add(add(mul(sd, 0.82), mul(Y, 0.3)), mul(a, -0.2)), Y);
+    pos(23.0 + D, mul(a, 0.42), 1.05, 56);
     // 6. through the lens to the triangle on the dome
     const h = this.hyp, c = h ? norm(h.img.map(i => this.imgDir(i, this.camG)).reduce(add)) : a;
     const span = h ? Math.max(...h.img.map(i => Math.acos(clamp(dot(this.imgDir(i, this.camG), c))))) / D2R : 15;
     const tf = clamp(span * 3.6, 24, 60);
     this.triC = c;
     let cs = cross(c, Y); cs = len(cs) < 0.15 ? sd : norm(cs);
-    ori(27.4, add(mul(c, -1), add(mul(cs, 0.06), [0, 0.04, 0])), Y);
-    pos(27.4, mul(c, 0.97), 0.95, tf);     // looking out from the lens
-    ori(30.8, add(mul(c, -1), add(mul(cs, -0.04), [0, 0.03, 0])), Y);
-    pos(30.8, mul(c, 0.97), 0.9, tf);
-    ori(33.8, add(mul(c, -1), add(mul(cs, 0.2), [0, 0.1, 0])), Y);
-    pos(33.8, mul(c, 0.9), 1.25, Math.min(66, tf * 1.5));
+    ori(27.4 + D, add(mul(c, -1), add(mul(cs, 0.06), [0, 0.04, 0])), Y);
+    pos(27.4 + D, mul(c, 0.97), 0.95, tf);     // looking out from the lens
+    ori(30.8 + D, add(mul(c, -1), add(mul(cs, -0.04), [0, 0.03, 0])), Y);
+    pos(30.8 + D, mul(c, 0.97), 0.9, tf);
+    ori(33.8 + D, add(mul(c, -1), add(mul(cs, 0.2), [0, 0.1, 0])), Y);
+    pos(33.8 + D, mul(c, 0.9), 1.25, Math.min(66, tf * 1.5));
     if (!this.tilt) {
-      ori(37.6, add(mul(sd, 0.9), add(mul(a, -0.4), [0, 0.3, 0])), Y); pos(37.6, [0, 0, 0], 1.1, 50);
-      ori(40.5, add(mul(sd, 0.85), add(mul(a, -0.45), [0, 0.32, 0])), Y); pos(40.5, [0, 0, 0], 1.0, 50);
+      ori(37.6 + D, add(mul(sd, 0.9), add(mul(a, -0.4), [0, 0.3, 0])), Y); pos(37.6 + D, [0, 0, 0], 1.1, 50);
+      ori(40.5 + D, add(mul(sd, 0.85), add(mul(a, -0.45), [0, 0.32, 0])), Y); pos(40.5 + D, [0, 0, 0], 1.0, 50);
       return this._path(O, Q);
     }
     // 7. out, until the dome surrounds the Earth (seen from the north, above the horizon)
     const altaz = (alt, az) => [Math.sin(az * D2R) * Math.cos(alt * D2R), Math.sin(alt * D2R), -Math.cos(az * D2R) * Math.cos(alt * D2R)];
-    ori(36.6, altaz(24, 40), Y); pos(36.6, [0, -0.1, 0], 2.5, 48);
-    ori(38.8, altaz(32, 28), Y); pos(38.8, [0, 0.1, 0], 3.5, 46);
-    // 8. the Earth turns to the time of the shot; then down into the map
-    ori(42.2, altaz(50, 14), Y); pos(42.2, [0, -0.12, 0], 2.2, 46);
-    const F = this.facts, ans = this.earthPt(F.aLat, F.aLon, this.gast), N = [0, 0, -1];
-    const upA = norm(sub(ans, [0, -RE, 0]));
-    const kmw = EARTH_KM / RE, fov = 40, half = F.sigmaKm * 3.2 / kmw;          // the final view: about 6.4 σ from top to bottom
-    ori(45.0, add(upA, mul(N, 0.1)), N); pos(44.8, ans, 0.2, fov);
-    ori(47.8, upA, N);
-    zoom(44.8, 47.8, { tg: ans, dist: 0.2, fov }, { tg: ans, dist: fill(half, fov), fov }, ans, 5);
-    pos(48.6, ans, fill(half, fov) * 0.97, fov);
+    ori(43.1, altaz(24, 40), Y); pos(43.1, [0, -0.1, 0], 2.5, 48);
+    ori(45.3, altaz(32, 28), Y); pos(45.3, [0, 0.1, 0], 3.5, 46);
+    // 8. the Earth turns to the time of the shot and the line lands
+    ori(48.7, altaz(50, 14), Y); pos(48.9, [0, -0.12, 0], 2.2, 46);
+    // 9. one dive, straight down onto the landing; the map comes in under the globe's lines
+    const F = this.facts, th = this.gast, kmw = EARTH_KM / RE, fov = 40;
+    const L0 = this.earthPt(F.lat, F.lon, th), N0 = this._north(F.lat, F.lon), U0 = norm(sub(L0, [0, -RE, 0]));
+    const ans = this.earthPt(F.aLat, F.aLon, th), Na = this._north(F.aLat, F.aLon), Ua = norm(sub(ans, [0, -RE, 0]));
+    const widthKm = w => w / kmw / (2 * Math.tan(fov / 2 * D2R) * aspect);     // the distance at which the screen is w km across
+    // the regional view: the one-shot circle and all the shots in view
+    let spanKm = 2.3 * (F.sigmaOne ?? F.sigmaKm ?? 100);
+    if (this.more) for (const [la, lo] of F.shots) spanKm = Math.max(spanKm, 2.6 * this._km(F.lat, F.lon, la, lo));
+    const dReg = widthKm(Math.min(spanKm, 900));
+    ori(51.6, add(U0, mul(N0, 0.02)), N0);
+    // a steady descent in log of the height: it passes the 2400 to 700 km where the map comes in at an even pace
+    const g0 = [0, -0.12, 0], gt = k => lerp3(g0, L0, k);
+    pos(50.3, gt(0.55), widthKm(9000), 43);
+    pos(51.4, gt(0.9), widthKm(2800), 41);
+    pos(52.8, L0, widthKm(Math.max(700, 1.6 * Math.min(spanKm, 900))), fov);
+    pos(53.6, L0, dReg, fov);
+    if (!this.more) { ori(55.4, U0, N0); pos(55.4, L0, dReg * 0.95, fov); return this._path(O, Q); }
+    // 10. the other shots land; their shared tilt error comes out and the answers meet
+    ori(56.2, add(U0, mul(N0, 0.01)), N0); pos(56.2, L0, dReg * 0.95, fov);
+    const mid = this.earthPt((F.lat + F.aLat) / 2, (F.lon + F.aLon) / 2, th);
+    pos(58.2, mid, dReg * 0.82, fov);
+    // 11. down to the answer: about 6.4 sigma from top to bottom
+    ori(59.2, Ua, Na);
+    const half = F.sigmaKm * 3.2 / kmw;
+    zoom(58.6, 62.6, { tg: mid, dist: dReg * 0.8, fov }, { tg: ans, dist: fill(half, fov), fov }, ans, 9);
+    ori(63.2, Ua, Na); pos(63.2, ans, fill(half, fov) * 0.97, fov);
     this._path(O, Q);
   }
+  /* the distance that fits the points pts in the frame, looking along -back with up, at fov */
+  _fit(back, up, tg, fov, pts, m = 0.9) {
+    const f = norm(mul(back, -1)), r = norm(cross(f, up)), uu = cross(r, f), F = 1 / Math.tan(fov / 2 * D2R), asp = this.w / this.h;
+    const ok = d => { const eye = add(tg, mul(back, d)); return pts.every(p => { const q = sub(p, eye), z = dot(q, f); if (z <= 0) return false; return Math.abs(dot(q, r) * F / z) <= m * asp && Math.abs(dot(q, uu) * F / z) <= m; }); };
+    let lo = 1e-6, hi = 1; while (!ok(hi) && hi < 1e3) hi *= 2;
+    for (let i = 0; i < 50; i++) { const md = Math.sqrt(lo * hi); if (ok(md)) hi = md; else lo = md; }
+    return hi;
+  }
+  /* north along the ground at a place, in the world, at the moment of the shot */
+  _north(lat, lon) { return norm(sub(this.earthPt(lat + 0.01, lon, this.gast), this.earthPt(lat - 0.01, lon, this.gast))); }
+  _km(la1, lo1, la2, lo2) { const p = D2R, c = Math.sin(la1 * p) * Math.sin(la2 * p) + Math.cos(la1 * p) * Math.cos(la2 * p) * Math.cos((lo2 - lo1) * p); return Math.acos(clamp(c, -1, 1)) * EARTH_KM; }
   _path(O, Q) {
     const qs = O.map(k => {
       const f = mul(k.back, -1), r = norm(cross(f, k.up)), up = cross(r, f);
@@ -445,16 +567,18 @@ export class Film {
     this.drawn = []; this.labels = [];
     this._cam(t);
     const tilt = this.tilt, ok = this.ok;
-    // which lens the rays go through: the guess, then the guess corrected by the triangle, then the final lens
-    this.camNow = !ok ? this.camF : t < 31.4 ? this.camG : t < 33.2 ? lerpCam(this.camG, this.camH, ramp(t, 31.4, 32.4)) : lerpCam(this.camH, this.camF, ramp(t, 33.2, 34.2));
+    // The rays, the triangles, the sky and the Earth keep their own clock, which runs 6.5 s behind the
+    // film's since the whole-picture terrain (14 to 24.5 s) took the place of a 4 s pull-back.
+    const tl = t - 6.5;
+    this.camNow = !ok ? this.camF : tl < 31.4 ? this.camG : tl < 33.2 ? lerpCam(this.camG, this.camH, ramp(tl, 31.4, 32.4)) : lerpCam(this.camH, this.camF, ramp(tl, 33.2, 34.2));
     const mapA = this._mapAlpha(t);
     if (mapA < 1) {
-      if (ok) this._sky(t);
-      if (tilt) this._earth(t);
-      if (ok) this._rays(t);
-      this._photo(t);
-      if (ok) this._match(t);
-      if (ok) this._down(t);
+      if (ok) this._sky(tl);
+      if (tilt) this._earth(tl);
+      if (ok) this._rays(tl);
+      this._photo(t, tl);
+      if (ok) this._match(tl);
+      if (ok) this._down(tl);
     }
     if (tilt) this._land(t, mapA);
     this._labels();
@@ -463,28 +587,30 @@ export class Film {
   }
 
   /* ---------------------------------------------------------- 1-4: the picture, one star, its pixels */
-  _photo(t) {
-    const a = this.ok ? 1 - ramp(t, 26.5, 28) * 0.85 - ramp(t, 34.4, 35.4) * 0.15 : 1;
+  _photo(t, tl) {
+    const a = this.ok ? 1 - ramp(tl, 26.5, 28) * 0.85 - ramp(tl, 34.4, 35.4) * 0.15 : 1;
     if (a <= 0.01) return;
-    const T = this.T, g = this.g, f = this.camNow?.f || this.camG.f, P = this.patch;
-    const zoomed = ramp(t, 3.2, 4.4) * (1 - ramp(t, 15.2, 16.6));     // the camera is among the pixels
-    const pa = a * (1 - 0.55 * zoomed);
+    const T = this.T, g = this.g, f = this.camNow?.f || this.camG.f, P = this.patch, hv = mul(this.axis, -1);
+    const zoomed = ramp(t, 3.2, 4.4) * (1 - ramp(t, 15.0, 16.4));     // the camera is among the pixels
+    const under = this.pk ? ramp(t, 14.4, 15.8) * (1 - ramp(t, 21.0, 22.6)) : 0;   // the terrain stands over the whole picture
+    const pa = a * (1 - 0.55 * zoomed) * (1 - under);          // under the whole terrain the picture is its floor: not drawn
     // the picture, textured on its plane
     const corner = (x, y) => this.P(this.planePt(x, y, f));
-    const C0 = this.crop, cropOn = a * ramp(t, 1.6, 3.6) * (1 - ramp(t, 15.6, 17)) > 0.99 && C0 && this._covers([corner(C0.x0 - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 + C0.n - 0.5), corner(C0.x0 - 0.5, C0.y0 + C0.n - 0.5)]);
-    if (this.tex && pa > 0.01 && !cropOn) {
+    const crop = ramp(t, 1.6, 3.6) * (1 - ramp(t, 15.0, 16.4));
+    const C0 = this.crop, cropOn = a * crop > 0.99 && C0 && this._covers([corner(C0.x0 - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 + C0.n - 0.5), corner(C0.x0 - 0.5, C0.y0 + C0.n - 0.5)]);
+    if (this.tex && pa > 0.03 && !cropOn) {
       // drawn opaque, then dimmed with a dark fill over its outline: the same picture as a see-through one on the black sky, and cheaper
       g.save(); g.globalAlpha = a;
       this._mesh(this.tex, (u, v) => corner(u - 0.5, v - 0.5), T.w, T.h, 8);
       g.restore();
-      this._dim(corner, -0.5, -0.5, T.w - 0.5, T.h - 0.5, a * 0.55 * zoomed);
-    } else if (pa > 0.01) {
+      this._dim(corner, -0.5, -0.5, T.w - 0.5, T.h - 0.5, a * (1 - pa / a));
+    } else if (a > 0.01) {
       const q = [corner(-0.5, -0.5), corner(T.w - 0.5, -0.5), corner(T.w - 0.5, T.h - 0.5), corner(-0.5, T.h - 0.5)];
-      if (q.every(Boolean)) { g.globalAlpha = pa; g.fillStyle = '#0b0d10'; g.beginPath(); q.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.globalAlpha = 1; }
+      if (q.every(Boolean)) { g.globalAlpha = cropOn ? pa : a; g.fillStyle = '#0b0d10'; g.beginPath(); q.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.globalAlpha = 1; }
     }
     this.path([[-0.5, -0.5], [T.w - 0.5, -0.5], [T.w - 0.5, T.h - 0.5], [-0.5, T.h - 0.5]].map(([x, y]) => this.planePt(x, y, f)), '#3a3f46', 1, a, true);
     // the pixels around the star, sharp (nearest neighbour), as the camera gets close
-    const ca = a * ramp(t, 1.6, 3.6) * (1 - ramp(t, 15.6, 17));
+    const ca = a * crop;
     if (this.crop && ca > 0.01) {
       const C = this.crop;
       g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = ca;
@@ -495,23 +621,26 @@ export class Film {
     this.label(this.planePt(T.w - 0.5, -0.5, f), this.txt.photo, a * fade(t, 0.5, 3.0), { dx: -10, dy: -16, col: DIM });
     if (P) this._terrain(t, a);
     else if (this.facts.x != null) {   // an older saved result: no pixels kept, the centre only
-      const s = this.star(this.planePt(this.facts.x, this.facts.y, f), 3, fade(t, 11.2, 17.2), true);
+      const s = this.star(this.planePt(this.facts.x, this.facts.y, f), 3, fade(t, 11.2, 21.6), true);
       this.label(s, this.txt.xy, fade(t, 11.6, 16.8), { col: ACC });
     }
-    // 4. every detection lights up
-    const da = a * ramp(t, 14.6, 15.4);
+    // 4. every detection: a peak that has shrunk into one bright point at its weighted centre
+    const da = a * ramp(t, 20.6, 21.2);
     if (da > 0.01) {
-      const N = this.img.length;
+      const N = this.img.length, lift = this._lift(t), pk = this.pk;
       for (let j = 0; j < N; j++) {
-        const on = ramp(t, 14.8 + 2.2 * j / N, 15.3 + 2.2 * j / N) * da;
+        const on = (pk ? ramp(t, 20.8, 22.2) : ramp(t, 20.8 + 2.2 * j / N, 21.3 + 2.2 * j / N)) * da;
         if (on <= 0) continue;
-        const s = this.img[j];
-        this.star(this.planePt(s[0], s[1], f), 1.1 + 1.6 * Math.max(0, 1 - j / 40), on * 0.95);
+        const s = this.img[j], q = pk && pk.stars[j];
+        const p = add(this.planePt(s[0], s[1], f), mul(hv, (q ? q.thr * lift : 0) * this.u));
+        this.star(p, 1.1 + 1.6 * Math.max(0, 1 - j / 40), on * 0.95);
       }
-      this.label(this.planePt(T.w - 0.5, T.h - 0.5, f), this.txt.nDet, fade(t, 16.2, 21.6), { dx: -10, dy: 16 });
+      this.label(this.planePt(T.w - 0.5, T.h - 0.5, f), this.txt.nDet, fade(t, 22.4, 28.1), { dx: -10, dy: 16 });
     }
-    if (!this.ok) this.label(this.planePt(T.w / 2, T.h / 2, f), this.txt.nomatch, fade(t, 18.4, 21.6, 0.8), { col: ACC });
+    if (!this.ok) this.label(this.planePt(T.w / 2, T.h / 2, f), this.txt.nomatch, fade(tl, 18.4, 21.6, 0.8), { col: ACC });
   }
+  /* the height of one unit of brightness, in pixel widths, once risen: stretched while the whole picture is shown, then flattened */
+  _lift(t) { return this.hs * this._E(t) * (1 - ramp(t, 20.6, 22.6)); }
 
   /* an image on the photo plane: split into triangles so the perspective holds
      (fewer when the plane faces the camera), each drawn from its own patch of
@@ -523,9 +652,10 @@ export class Film {
     let img = levels[0], k = 0;
     if (c4[0] && c4[1] && c4[2]) {
       const m = Math.max(Math.hypot(c4[1][0] - c4[0][0], c4[1][1] - c4[0][1]) / W, Math.hypot(c4[2][0] - c4[0][0], c4[2][1] - c4[0][1]) / H) * this.dpr;
-      if (!sharp) g.imageSmoothingEnabled = m < 1.2;
       while (k + 1 < levels.length && m * 2 ** (k + 1) <= 1.4) k++;
       img = levels[k];
+      // smoothing only where the copy used is still shrunk by more than a little: near 1:1 nearest looks the same and costs a fraction
+      if (!sharp) g.imageSmoothingEnabled = m * 2 ** k < 0.85;
     }
     const sx = img.width / W, sy = img.height / H;
     let n = nMax;
@@ -557,50 +687,174 @@ export class Film {
     const g = this.g; g.globalAlpha = al; g.fillStyle = BG; g.beginPath(); q.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.globalAlpha = 1;
   }
 
-  /* 2-3: brightness as height; the background, then the threshold rising like water; the weighted centre */
+  /* 2-4: brightness as height. First one star close up, its pixels as columns;
+     the background, then the threshold rising like water; the weighted centre.
+     Then, pulling back with the heights still up, the whole picture: every
+     detection rises as its own peak (its own pixels, as stepped rows), the
+     floor between them (every 8th pixel) stays under the threshold, which now
+     spans the picture, and only the peaks above it light up. Last, every peak
+     shrinks into one point at its weighted centre and the terrain settles flat. */
   _terrain(t, a) {
-    const P = this.patch, g = this.g, n = this.pn, u = this.u, hv = mul(this.axis, -1);
-    const rise = ramp(t, 4.6, 7.0) * (1 - ramp(t, 14.4, 16.2));
-    const on = a * ramp(t, 3.0, 4.2) * (1 - ramp(t, 15.8, 17.0));
+    const P = this.patch, g = this.g, n = this.pn, u = this.u, hv = mul(this.axis, -1), T = this.T, pk = this.pk, V = this.V;
+    const on = a * ramp(t, 3.0, 4.2) * (1 - ramp(t, 22.0, 22.8));
     if (on <= 0.01) return;
-    const H = v => v * this.hs * rise;                         // height, in pixel widths
-    const bgA = fade(t, 7.0, 15.4, 0.7), wA = fade(t, 8.6, 15.4, 0.7);
-    const bgL = H(P.bg) * ramp(t, 7.0, 8.2), wL = lerp(H(P.bg), H(P.thr), ramp(t, 8.6, 10.4));
+    const rise = ramp(t, 4.6, 7.0), lift = this._lift(t);                // pixel widths per unit of brightness
+    const H = v => v * lift * rise;                                       // the close-up star's heights
+    const bgA = fade(t, 7.0, 15.4, 0.7), wA = ramp(t, 8.6, 9.3) * (1 - ramp(t, 21.0, 22.6));
+    const wk = ramp(t, 8.6, 10.4);                                        // the water: from the background up to the threshold
+    const bgL = H(P.bg) * ramp(t, 7.0, 8.2), wL = lerp(H(P.bg), H(P.thr), wk);
     const p00 = this.planePt(0, 0), ex = sub(this.planePt(1, 0), p00), ey = sub(this.planePt(0, 1), p00), hu = mul(hv, u);
     const at = (x, y, h) => [p00[0] + x * ex[0] + y * ey[0] + h * hu[0], p00[1] + x * ex[1] + y * ey[1] + h * hu[1], p00[2] + x * ex[2] + y * ey[2] + h * hu[2]];
-    const eye = this.V.eye;
-    // the columns, far to near
+    const eye = V.eye, Fz = V.F, hw = this.w / 2, hh = this.h / 2, Rt = V.right, Up = V.up, Fw = V.fwd, near = V.near;
+    const proj = (x, y, h) => {
+      const qx = p00[0] + x * ex[0] + y * ey[0] + h * hu[0] - eye[0], qy = p00[1] + x * ex[1] + y * ey[1] + h * hu[1] - eye[1], qz = p00[2] + x * ex[2] + y * ey[2] + h * hu[2] - eye[2];
+      const z = qx * Fw[0] + qy * Fw[1] + qz * Fw[2]; if (z < near) return null;
+      return [hw + (qx * Rt[0] + qy * Rt[1] + qz * Rt[2]) * Fz / z, hh - (qx * Up[0] + qy * Up[1] + qz * Up[2]) * Fz / z, z];
+    };
+    const e0 = sub(eye, p00), eyeY = dot(e0, ey) / (u * u);
+    // how far the rising has spread from the star, as the camera pulls back
+    const cx = P.x0 + (n - 1) / 2, cy = P.y0 + (n - 1) / 2;
+    const half = Math.exp(lerp(Math.log(n / 2), Math.log(2 * Math.max(T.w, T.h)), ramp(t, 14.2, 16.4)));
+    const X0 = Math.max(-0.5, cx - half), X1 = Math.min(T.w - 0.5, cx + half), Y0 = Math.max(-0.5, cy - half), Y1 = Math.min(T.h - 0.5, cy + half);
+    const reach = (x, y) => { const d = Math.max(Math.abs(x - cx), Math.abs(y - cy)); return ss(clamp((half - d) / (0.3 * d + 6))); };
+    // ---- the rows: the floor's, and each detection's own (its outline alone when it is small on screen).
+    // They go into a few shared paths, one per kind, not one shape per row: thousands of shapes a frame
+    // is more than a phone can fill. The cost: the floor's lines do not hide each other.
+    let colA = 1;
+    const hair = 1 / this.dpr;     // one device pixel: many long thin lines are cheap at this width, and slow at any other
+    const S = this._tb || (this._tb = { xs: new Float64Array(400), top: new Float64Array(400), base: new Float64Array(400), sx: new Float64Array(400), sy: new Float64Array(400), bx: new Float64Array(400), by: new Float64Array(400) });
+    const kit = () => ({ uF: new Path2D(), uS: new Path2D(), lF: new Path2D(), lS: new Path2D(), n: 0 });
+    const main = kit(), heroK = kit(), floor = [new Path2D(), new Path2D()], flOver = { F: new Path2D(), S: new Path2D(), n: 0 };
+    let heroA = 0, flA = 0, flFade = 0;
+    // project np points of row y into S.sx/sy (the profile) and S.bx/by (its base); false if behind the camera or off screen
+    const project = (np, y) => {
+      let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+      for (let i = 0; i < np; i++) {
+        const x = S.xs[i];
+        for (let k = 0; k < 2; k++) {
+          const h = k ? S.base[i] : S.top[i];
+          const qx = p00[0] + x * ex[0] + y * ey[0] + h * hu[0] - eye[0], qy = p00[1] + x * ex[1] + y * ey[1] + h * hu[1] - eye[1], qz = p00[2] + x * ex[2] + y * ey[2] + h * hu[2] - eye[2];
+          const z = qx * Fw[0] + qy * Fw[1] + qz * Fw[2]; if (z < near) return false;
+          const px = hw + (qx * Rt[0] + qy * Rt[1] + qz * Rt[2]) * Fz / z, py = hh - (qx * Up[0] + qy * Up[1] + qz * Up[2]) * Fz / z;
+          if (k) { S.bx[i] = px; S.by[i] = py; } else { S.sx[i] = px; S.sy[i] = py; }
+          if (px < mnx) mnx = px; if (px > mxx) mxx = px; if (py < mny) mny = py; if (py > mxy) mxy = py;
+        }
+      }
+      return !(mxx < 0 || mnx > this.w || mxy < 0 || mny > this.h);
+    };
+    const profile = (p, np) => { p.moveTo(S.sx[0], S.sy[0]); let lx = S.sx[0], ly = S.sy[0]; for (let i = 1; i < np; i++) { if (i < np - 1 && Math.abs(S.sx[i] - lx) + Math.abs(S.sy[i] - ly) < 0.8) continue; p.lineTo(S.sx[i], S.sy[i]); lx = S.sx[i]; ly = S.sy[i]; } };
+    const shape = (p, np) => { profile(p, np); for (let i = np - 1; i >= 0; i--) p.lineTo(S.bx[i], S.by[i]); p.closePath(); };
+    if (pk) {
+      const pxc = Fz * u / V.dist;
+      // the floor, every 8th pixel; rows thinned out when they would crowd on screen
+      const Fl = pk.floor;
+      flA = on * ramp(t, 14.4, 15.4) * (1 - ramp(t, 21.0, 22.2));
+      if (flA > 0.01) {
+        const need = Math.max(1, 4 / (Fl.step * pxc)), m0 = 2 ** Math.floor(Math.log2(need));
+        flFade = 1 - (Math.log2(need) - Math.log2(m0));
+        for (let jj = 0; jj < Fl.ny; jj += m0) {
+          const y = Fl.oy + jj * Fl.step; if (y < Y0 || y > Y1) continue;
+          const odd = jj % (2 * m0) !== 0, row = jj * Fl.nx;
+          let np = 0, over = false;
+          for (let i = 0; i < Fl.nx; i++) {
+            const x = Fl.ox + i * Fl.step; if (x < X0 || x > X1) continue;
+            const k = row + i, hgt = Fl.v[k] * lift * reach(x, y), w = wA > 0.01 ? lerp(Fl.bg[k], Fl.thr[k], wk) * lift : Infinity;
+            if (hgt > w) over = true;
+            S.xs[np] = x; S.top[np] = Math.min(hgt, w); S.base[np] = 0; np++;
+          }
+          if (np < 2 || !project(np, y)) continue;
+          profile(floor[odd ? 1 : 0], np);
+          if (over && Fl.over[jj]) {      // a bump over the threshold that the detector did not keep (it keeps the 200 brightest)
+            let m = 0;
+            for (let i = 0; i < Fl.nx; i++) {
+              const x = Fl.ox + i * Fl.step; if (x < X0 || x > X1) continue;
+              const k = row + i, hgt = Fl.v[k] * lift * reach(x, y), w = lerp(Fl.bg[k], Fl.thr[k], wk) * lift;
+              S.xs[m] = x; S.top[m] = Math.max(hgt, w); S.base[m] = w; m++;
+            }
+            if (project(m, y)) { shape(flOver.F, m); flOver.n++; }
+          }
+        }
+      }
+      // the close-up star: its columns while it is big on screen, then rows like the rest
+      if (pk.hero) { const c = proj(pk.hero.wx, pk.hero.wy, pk.hero.thr * lift * rise); colA = c ? clamp((Fz * u / c[2] - 2.5) / 2.5) : 0; }
+      heroA = on * (1 - colA);
+      // each detection, under the water and above it
+      for (const q of pk.stars) {
+        const hero = q === pk.hero;
+        if (hero && heroA <= 0.01) continue;
+        const rs = hero ? rise : reach(q.wx, q.wy);
+        if (rs <= 0.01) continue;
+        const c = proj(q.wx, q.wy, q.thr * lift * rs); if (!c) continue;
+        if (c[0] < -60 || c[0] > this.w + 60 || c[1] < -this.h * 0.6 || c[1] > this.h + 60) continue;
+        const K = hero ? heroK : main, rows = Fz * u / c[2] >= 0.95 || hero, w = wA > 0.01 ? lerp(q.bg, q.thr, wk) * lift : Infinity, kk = lift * rs;
+        const one = jj => {
+          const y = jj < 0 ? q.py : q.y0 + jj;
+          let np = 0, over = false;
+          for (let i = 0; i < q.n; i++) {
+            const v = (jj < 0 ? q.prof[i] : q.vals[jj * q.n + i]) * kk, x = q.x0 + i;
+            if (v > w) over = true;
+            const top = Math.min(v, w);
+            S.xs[np] = x - 0.5; S.top[np] = top; S.base[np] = 0; np++;
+            S.xs[np] = x + 0.5; S.top[np] = top; S.base[np] = 0; np++;
+          }
+          if (!project(np, y)) return;
+          shape(K.uF, np); profile(K.uS, np);
+          if (!over) return;
+          for (let i = 0; i < q.n; i++) {
+            const v = (jj < 0 ? q.prof[i] : q.vals[jj * q.n + i]) * kk;
+            S.top[2 * i] = S.top[2 * i + 1] = Math.max(v, w); S.base[2 * i] = S.base[2 * i + 1] = w;
+          }
+          if (project(np, y)) { shape(K.lF, np); profile(K.lS, np); K.n++; }
+        };
+        // rows from the far side in, so each nearer row's line is drawn last
+        if (rows) { const fwd = q.y0 + q.n / 2 < eyeY; for (let a = 0; a < q.n; a++) one(fwd ? a : q.n - 1 - a); }
+        else one(-1);
+      }
+    }
+    const fillK = (K, al, lit) => {
+      if (al <= 0.01) return;
+      if (!lit) { g.globalAlpha = al; g.fillStyle = '#0d1014'; g.fill(K.uF); g.globalAlpha = al * 0.8; g.strokeStyle = '#8b9097'; g.lineWidth = hair; g.stroke(K.uS); }
+      else if (K.n) { g.globalAlpha = al; g.fillStyle = '#f2ede2'; g.fill(K.lF); g.globalAlpha = al * 0.6; g.strokeStyle = '#a49e92'; g.lineWidth = hair; g.stroke(K.lS); }
+      g.globalAlpha = 1;
+    };
+    // ---- the close-up star's columns, far to near
     const cols = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const k = j * n + i, x = P.x0 + i, y = P.y0 + j, hgt = H(P.px[k]);
-      cols.push({ k, x, y, hgt, d: len(sub(at(x, y, hgt / 2), eye)) });
+    if (colA > 0.01) {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const k = j * n + i, x = P.x0 + i, y = P.y0 + j, hgt = H(P.px[k]);
+        cols.push({ k, x, y, hgt, d: len(sub(at(x, y, hgt / 2), eye)) });
+      }
+      cols.sort((p, q) => q.d - p.d);
     }
-    cols.sort((p, q) => q.d - p.d);
-    if (!this.pcol) {   // each pixel's colour (from the picture, else grey from its brightness) and its shades, once
+    if (!this.pcol) {   // each pixel's colour (from the picture, else grey from its brightness) and its shades, once; lit: warmed toward white
       const rgbOf = k => (this.prgb ? this.prgb[k] : (v => [v, v, v])(Math.round(255 * Math.sqrt(clamp(P.px[k] / this.pmax)))));
-      this.pcol = P.px.map((_, k) => { const c = rgbOf(k); return [0.55, 0.7, 0.62, 0.78, 1].map(m => `rgb(${Math.round(c[0] * m)},${Math.round(c[1] * m)},${Math.round(c[2] * m)})`); });
+      const shades = (c, m) => `rgb(${Math.round(c[0] * m)},${Math.round(c[1] * m)},${Math.round(c[2] * m)})`;
+      this.pcol = P.px.map((_, k) => { const c = rgbOf(k); return [0.55, 0.7, 0.62, 0.78, 1].map(m => shades(c, m)); });
+      this.pcolL = P.px.map((_, k) => { const c = rgbOf(k).map(v => lerp(v, 246, 0.5)); return [0.62, 0.78, 0.7, 0.86, 1].map(m => shades(c, m)); });
     }
-    const quad = (pts, fill, al) => {
-      const s = pts.map(p => this.P(p)); if (s.some(q => !q)) return;
+    const quad = (pq, fill, al) => {
+      const s = pq.map(p => this.P(p)); if (s.some(q => !q)) return;
       g.globalAlpha = al; g.fillStyle = fill; g.beginPath(); s.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill();
     };
     const pxOnScreen = this.V.F * u / this.V.dist;
     const gap = clamp((pxOnScreen - 6) / 10) * 0.035;
-    const segment = (lo, hi) => {
+    const colOn = on * colA;
+    const segment = (lo, hi, lit) => {
+      if (colOn <= 0.01) return;
       for (const c of cols) {
         if (c.hgt <= lo && lo > 0) continue;
-        const top = Math.min(c.hgt, hi), x = c.x, y = c.y, col = this.pcol[c.k];
+        const top = Math.min(c.hgt, hi), x = c.x, y = c.y, col = (lit ? this.pcolL : this.pcol)[c.k];
         if ((top - lo) * pxOnScreen > 0.35) {     // the sides that face the camera (none when too short to see)
           for (const [dx, dy, s] of SIDES) {
             const mid = at(x + dx, y + dy, (lo + top) / 2), nrm = sub(at(x + dx, y + dy, 0), at(x, y, 0));
             if (dot(nrm, sub(eye, mid)) <= 0) continue;
             const ex = dx ? 0 : 0.5, ey = dy ? 0 : 0.5;
-            quad([at(x + dx - ex, y + dy - ey, lo), at(x + dx + ex, y + dy + ey, lo), at(x + dx + ex, y + dy + ey, top), at(x + dx - ex, y + dy - ey, top)], col[s], on);
+            quad([at(x + dx - ex, y + dy - ey, lo), at(x + dx + ex, y + dy + ey, lo), at(x + dx + ex, y + dy + ey, top), at(x + dx - ex, y + dy - ey, top)], col[s], colOn);
           }
         }
         if (c.hgt <= hi) {
           const e = 0.5 - gap;   // a thin gap round each top: the pixel grid
-          quad([at(x - e, y - e, c.hgt), at(x + e, y - e, c.hgt), at(x + e, y + e, c.hgt), at(x - e, y + e, c.hgt)], col[4], on);
+          quad([at(x - e, y - e, c.hgt), at(x + e, y - e, c.hgt), at(x + e, y + e, c.hgt), at(x - e, y + e, c.hgt)], col[4], colOn);
         }
       }
       g.globalAlpha = 1;
@@ -608,20 +862,33 @@ export class Film {
     const x0 = P.x0 - 0.5, y0 = P.y0 - 0.5, x1 = P.x0 + n - 0.5, y1 = P.y0 + n - 0.5;
     const sheet = (lv, fill, edge, al) => {
       if (al <= 0.01) return;
-      const pts = [at(x0, y0, lv), at(x1, y0, lv), at(x1, y1, lv), at(x0, y1, lv)];
-      quad(pts, fill, al); this.path(pts, edge, 1.2, al * 0.8, true); g.globalAlpha = 1;
+      const pq = [at(x0, y0, lv), at(x1, y0, lv), at(x1, y1, lv), at(x0, y1, lv)];
+      quad(pq, fill, al); this.path(pq, edge, 1.2, al * 0.8, true); g.globalAlpha = 1;
     };
-    const levels = [];
-    if (bgA > 0.01 && bgL > 0) levels.push([bgL, 'rgba(139,144,151,0.20)', DIM, bgA * on]);
-    if (wA > 0.01) levels.push([wL, 'rgba(255,176,32,0.16)', ACC, wA * on]);
-    let lo = 0;
-    for (const [lv, fill, edge, al] of levels) { segment(lo, lv); sheet(lv, fill, edge, al); lo = lv; }
-    segment(lo, Infinity);
-    // labels on the terrain
-    const pk = at(P.peakX, P.peakY, H(P.px[(n * n) >> 1]));
-    this.label(pk, this.txt.peak, on * fade(t, 6.4, 10.6), { dx: 16, dy: -18 });
+    // ---- under the water, the water, above it
+    if (flA > 0.01) { g.strokeStyle = '#59606a'; g.lineWidth = hair; g.globalAlpha = flA * 0.9; g.stroke(floor[0]); g.globalAlpha = flA * 0.9 * flFade; g.stroke(floor[1]); g.globalAlpha = 1; }
+    fillK(main, on, false); fillK(heroK, heroA, false);
+    const bgOn = bgA > 0.01 && bgL > 0 ? bgA * on : 0;
+    if (bgOn) { segment(0, bgL, false); sheet(bgL, 'rgba(139,144,151,0.20)', DIM, bgOn); segment(bgL, wA > 0.01 ? wL : Infinity, false); }
+    else segment(0, wA > 0.01 ? wL : Infinity, false);
+    if (wA > 0.01) {
+      this._water(t, proj, X0, X1, Y0, Y1, wk, lift, wA * on);
+      if (flOver.n) { g.globalAlpha = flA; g.fillStyle = '#4a5058'; g.fill(flOver.F); g.globalAlpha = 1; }   // filled only: its outline would run along the water
+      fillK(main, on, true); fillK(heroK, heroA, true);
+      segment(wL, Infinity, true);
+    }
+    // ---- labels on the terrain
+    const pk0 = at(P.peakX, P.peakY, H(P.px[(n * n) >> 1]));
+    this.label(pk0, this.txt.peak, on * fade(t, 6.4, 10.6), { dx: 16, dy: -18 });
     this.label(at(x1, y1, bgL), this.txt.bg, on * bgA * fade(t, 7.6, 14.6), { dx: 12, dy: 18, col: DIM });
     this.label(at(x1, y0, wL), this.txt.thr, on * wA * fade(t, 9.6, 14.6), { dx: 12, dy: -12, col: ACC });
+    if (pk) {
+      this.label(pk0, this.txt.stretch, on * fade(t, 17.8, 20.8), { dx: 14, dy: -16, col: DIM });
+      const wx = T.w * 0.78, wy = T.h * 0.55;
+      this.label(at(wx, wy, this.thrAt(wx, wy) * lift), this.txt.thrAll, on * wA * fade(t, 16.6, 20.8), { dx: -12, dy: 18, col: ACC });
+      const nx = T.w * 0.2, ny = T.h - 24;
+      this.label(at(nx, ny, this.bgAt(nx, ny) * lift), this.txt.noise, on * fade(t, 17.2, 20.8), { dx: 12, dy: 22, col: DIM });
+    }
     // 3. the brightness-weighted centre: the window it is taken over, and a dot sliding from the peak pixel to it
     const cA = on * fade(t, 11.0, 15.6, 0.5);
     if (cA > 0.01) {
@@ -629,11 +896,37 @@ export class Film {
       const lv = Math.max(bgL, 0) + 0.02;
       g.setLineDash([4, 3]); this.path([at(wx - r, wy - r, lv), at(wx + r, wy - r, lv), at(wx + r, wy + r, lv), at(wx - r, wy + r, lv)], ACC, 1.2, cA * 0.85, true); g.setLineDash([]);
       this.label(at(wx - r, wy + r, lv), this.txt.win, cA * fade(t, 11.2, 13.6), { dx: -12, dy: 16, col: DIM });
+    }
+    const dA = on * fade(t, 11.0, 22.4, 0.5);
+    if (dA > 0.01) {
       const m = ramp(t, 11.6, 13.0), px = lerp(P.peakX, P.x, m), py = lerp(P.peakY, P.y, m);
       const dotP = at(px, py, wL + 0.05);
-      this.star(dotP, 3.2, cA, true);
+      this.star(dotP, 3.2, dA, true);
       this.label(dotP, this.txt.xy, on * fade(t, 12.8, 16.4), { dx: 16, dy: 18, col: ACC });
     }
+  }
+  /* the threshold as a sheet of water over the part of the picture that has risen: the detector's
+     own background + k sigma, which changes slowly across the picture (its 32-pixel cells) */
+  _water(t, proj, X0, X1, Y0, Y1, wk, lift, al) {
+    const g = this.g, cell = this.T.detect.cell, pk = this.pk, P = this.patch;
+    const level = pk ? (x, y) => lerp(this.bgAt(x, y), this.thrAt(x, y), wk) * lift : () => lerp(P.bg, P.thr, wk) * lift * ramp(t, 4.6, 7.0);
+    const cuts = (a, b) => { const o = [a]; for (let v = Math.ceil((a + 0.5) / cell) * cell - 0.5; v < b; v += cell) if (v > a) o.push(v); o.push(b); return o; };
+    const xs = cuts(X0, X1), ys = cuts(Y0, Y1);
+    const S = ys.map(y => xs.map(x => proj(x, y, level(x, y))));
+    g.globalAlpha = al; g.fillStyle = 'rgba(255,176,32,0.13)';
+    const p = new Path2D();     // one shape: the strips' shared edges do not show as seams
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const A = S[j], B = S[j + 1]; if (A.some(q => !q) || B.some(q => !q)) continue;
+      let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+      for (const s of A.concat(B)) { mnx = Math.min(mnx, s[0]); mxx = Math.max(mxx, s[0]); mny = Math.min(mny, s[1]); mxy = Math.max(mxy, s[1]); }
+      if (mxx < 0 || mnx > this.w || mxy < 0 || mny > this.h) continue;
+      A.forEach((s, i) => (i ? p.lineTo(s[0], s[1]) : p.moveTo(s[0], s[1]))); for (let i = B.length - 1; i >= 0; i--) p.lineTo(B[i][0], B[i][1]); p.closePath();
+    }
+    g.fill(p, 'nonzero');
+    // its edge
+    const edge = [...S[0], ...S.map(r => r.at(-1)), ...S.at(-1).slice().reverse(), ...S.map(r => r[0]).reverse()].filter(Boolean);
+    g.globalAlpha = al * 0.8; g.strokeStyle = ACC; g.lineWidth = 1.2; g.beginPath(); edge.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.stroke();
+    g.globalAlpha = 1;
   }
 
   /* ---------------------------------------------------------- 5: rays through the lens to the dome */
@@ -839,44 +1132,83 @@ export class Film {
     this.label(O, this.txt.askSub, fade(t, 36.4, this.duration + 1), { dx: 16, dy: 6, col: DIM });
   }
 
-  /* ---------------------------------------------------------- 8: the Earth turns; down into the map */
+  /* ---------------------------------------------------------- 8-11: the Earth turns, the line lands; one dive down into the map,
+     the other shots land, their shared tilt error comes out, the circle shrinks to the answer */
   _mapAlpha(t) {
-    if (!this.tilt || !this.o.map || t < 44) return 0;
-    const wkm = this._viewKm();
-    return clamp(Math.log(1400 / wkm) / Math.log(2));          // from 1400 km across to 700 km across
+    if (!this.tilt || !this.o.map || t < 50) return 0;
+    return ss(Math.log(2400 / this._viewKm()) / Math.log(2400 / 700));      // from 2400 km across to 700 km across
   }
   _viewKm() { return 2 * this.V.dist * Math.tan(this.V.fov / 2 * D2R) * (this.w / this.h) * EARTH_KM / RE; }
-  _land(t, mapA) {
-    const F = this.facts, g = this.g;
-    const th = this.gast * ramp(t, 38.4, 42.4);
-    // where the user is, on the turning Earth: it arrives under the zenith
-    const hereA = fade(t, 38.6, 45.4) * (1 - mapA);
-    if (hereA > 0.01 && F.lat != null) {
-      const p = this.earthPt(F.lat, F.lon, th), C = [0, -RE, 0];
-      if (dot(sub(p, C), sub(this.V.eye, p)) > 0) { this.ring(p, 5, ACC, hereA); }
-      this.label(this.earthPt(F.lat, F.lon, th), this.txt.here, fade(t, 42.2, 45.4), { dx: 14, dy: 16, col: ACC });
+  /* latitude and longitude under a point of the world, at the moment of the shot */
+  _ground(p) {
+    const c = mtv(this.Hm, norm(sub(p, [0, -RE, 0])));
+    return [Math.asin(clamp(c[2], -1, 1)) / D2R, ((Math.atan2(c[1], c[0]) / D2R - this.gast) % 360 + 540) % 360 - 180];
+  }
+  /* a circle of r km on the ground, as a closed path */
+  _circle(lat, lon, r, th) {
+    const d = r / EARTH_KM, p = lat * D2R, out = [];
+    for (let k = 0; k <= 72; k++) {
+      const b = k * 5 * D2R, la = Math.asin(Math.sin(p) * Math.cos(d) + Math.cos(p) * Math.sin(d) * Math.cos(b));
+      const lo = lon * D2R + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p), Math.cos(d) - Math.sin(p) * Math.sin(la));
+      out.push(this.earthPt(la / D2R, lo / D2R, th));
     }
-    const sA = ramp(t, 38.4, 38.9) * (1 - ramp(t, 41.8, 42.6));
-    if (sA > 0.01) this.label(this._low(), this.txt.spin, sA, { dx: 16, dy: 22 });
-    // the map, scaled to match the camera, north up
+    return out;
+  }
+  _land(t, mapA) {
+    const F = this.facts, g = this.g, th = this.gast * ramp(t, 44.9, 48.9), C = [0, -RE, 0];
+    // the map, under what follows, scaled to the camera and north up; the globe's own lines fade into it
     if (mapA > 0 && this.o.map) {
-      const mv = this.o.map.view, lat = F.aLat, lon = F.aLon;
+      const mv = this.o.map.view, [lat, lon] = this._ground(this.V.tg);
       const pxkm = this.V.F / this.V.dist * RE / EARTH_KM;
       const zoom = Math.log2(pxkm * 40075.017 * Math.cos(lat * D2R) / 256);
       mv.setView(lon, lat, zoom); if (mv._raf) { cancelAnimationFrame(mv._raf); mv._raf = 0; }
       mv.draw();
       g.globalAlpha = mapA; g.drawImage(this.o.map.cv, 0, 0, this.w, this.h); g.globalAlpha = 1;
     }
-    // the error circle of all the shots so far
-    const cA = ramp(t, 46.2, 47.0);
-    if (cA > 0 && F.sigmaKm != null) {
-      const c = this.P(this.earthPt(F.aLat, F.aLon, this.gast)); if (!c) return;
-      const r = this.V.F / this.V.dist * F.sigmaKm * RE / EARTH_KM;
-      g.globalAlpha = cA; g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
-      g.beginPath(); g.arc(c[0], c[1], Math.max(4, r), 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
-      this.label([c[0] + r * 0.71, c[1] - r * 0.71], this.txt.circle, cA * ramp(t, 46.6, 47.2), { dx: 10, dy: -12, col: ACC, size: 13 });
+    if (F.lat == null) return;
+    const front = p => dot(sub(p, C), sub(this.V.eye, p)) > 0;
+    const ringAt = (la, lo, r, col, al, w = 1.6) => { const p = this.earthPt(la, lo, th); if (front(p)) this.ring(p, r, col, al, w); return p; };
+    const cv = this.more ? ramp(t, 56.4, 58.0) : 0;                     // the shared tilt error taken out
+    // this shot: where its line lands
+    const hereA = ramp(t, 45.1, 45.9);
+    const me = this.more ? [lerp(F.lat, F.fixed.at(-1)[0], cv), lerp(F.lon, F.fixed.at(-1)[1], cv)] : [F.lat, F.lon];
+    if (hereA > 0.01) {
+      const p = ringAt(me[0], me[1], 5, INK, hereA);
+      this.label(p, this.txt.here, fade(t, 48.7, this.more ? 56.6 : this.duration + 1), { dx: 14, dy: 16, col: INK });
     }
-    this._lastMapA = mapA;
+    const sA = ramp(t, 44.9, 45.4) * (1 - ramp(t, 48.3, 49.1));
+    if (sA > 0.01) this.label(this._low(), this.txt.spin, sA, { dx: 16, dy: 22 });
+    // the circle: one shot alone, then all of them
+    const one = F.sigmaOne ?? F.sigmaKm, cs = this.more ? ramp(t, 56.6, 58.2) : 0;
+    const cA = ramp(t, 51.6, 52.6);
+    if (cA > 0.01 && one != null) {
+      const r = Math.exp(lerp(Math.log(one), Math.log(F.sigmaKm), cs));
+      const cla = lerp(F.lat, F.aLat ?? F.lat, cs), clo = lerp(F.lon, F.aLon ?? F.lon, cs);
+      this.circle = { lat: cla, lon: clo, km: r };
+      const pts = this._circle(cla, clo, r, th).filter(front).map(p => this.P(p)).filter(Boolean);
+      if (pts.length > 8) {
+        g.globalAlpha = cA; g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
+        g.beginPath(); pts.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.stroke(); g.globalAlpha = 1;
+        const q = pts[Math.round(pts.length * 45 / 360)] || pts[0], ne = [q[0], q[1]];   // its north-east edge, on screen
+        this.label(ne, this.txt.circleOne, cA * fade(t, 52.4, this.more ? 56.8 : this.duration + 1), { dx: 10, dy: -12, col: ACC, size: 13 });
+        if (!this.more) this.label(ne, this.txt.oneMore, fade(t, 53.4, this.duration + 1), { dx: 10, dy: 12, col: DIM });
+        else this.label(ne, this.txt.circle, fade(t, 60.6, this.duration + 1), { dx: 10, dy: -12, col: ACC, size: 13 });
+      }
+    }
+    if (!this.more) return;
+    // the other shots land around it, one by one; then each moves to where it lands with the shared error taken out
+    const n = F.shots.length, trail = 1 - ramp(t, 59.0, 60.2);
+    let last = null;
+    for (let i = 0; i < n - 1; i++) {
+      const t0 = 54.0 + 0.7 * i, k = ramp(t, t0, t0 + 0.6); if (k <= 0) continue;
+      const [la, lo] = F.shots[i], [fa, fo] = F.fixed[i];
+      const cla = lerp(la, fa, cv), clo = lerp(lo, fo, cv);
+      if (cv > 0) this.line(this.earthPt(la, lo, th), this.earthPt(cla, clo, th), DIM, 1, 0.55 * trail);
+      last = ringAt(cla, clo, lerp(16, 5, k), INK, k);
+    }
+    if (cv > 0) this.line(this.earthPt(F.lat, F.lon, th), this.earthPt(me[0], me[1], th), DIM, 1, 0.55 * trail);
+    if (last) this.label(last, this.txt.others, fade(t, 55.0, 56.8), { dx: 12, dy: -14, col: INK });
+    this.label(this.earthPt(F.aLat, F.aLon, th), this.txt.tilt, fade(t, 56.8, 59.6), { dx: 14, dy: 22, col: INK });
   }
 
   /* ---------------------------------------------------------- what sits on top */

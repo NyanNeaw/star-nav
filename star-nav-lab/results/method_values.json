@@ -3,7 +3,7 @@
  "failedSolver": [],
  "rowsOnScreen": 101,
  "failedScreen": [],
- "filmChecks": 98,
+ "filmChecks": 151,
  "failedFilm": [],
  "noTiltEndsAsk": true,
  "errors": [],
@@ -2721,6 +2721,114 @@
   },
   {
    "case": "demo shot 4/4",
+   "part": "field",
+   "what": "every detection rises as its own peak",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "each peak's pixels (27504 px in 200 windows) = luminance (worst)",
+   "shown": 0,
+   "want": 0,
+   "tol": 0.005,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "each peak's background and σ = the detector's (worst)",
+   "shown": 4.996812350555047e-7,
+   "want": 0,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "each peak is above its own threshold (lit)",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "the water at each peak pixel = background + 5σ there (the grid is kept to 0.1 and 0.01; worst)",
+   "shown": 0.035736677050589805,
+   "want": 0,
+   "tol": 0.08,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "detect",
+   "what": "each peak shrinks into Σ(I−b)x/Σ(I−b) of its own pixels = the detector centre (worst, px)",
+   "shown": 1.7765864040576718e-8,
+   "want": 0,
+   "tol": 0.0001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "detect",
+   "what": "every detection is drawn as a point",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "floor: every 8th pixel (26838) = luminance (worst)",
+   "shown": 0.0000012207031261368684,
+   "want": 0,
+   "tol": 0.005,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "floor samples changed = those inside a detection's window",
+   "shown": 255,
+   "want": 255,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "the stretch of the heights is labelled",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "the threshold over the whole picture is labelled",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "field",
+   "what": "the sparse floor is labelled",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
    "part": "detect",
    "what": "stars found vs detector run again",
    "shown": 200,
@@ -2741,7 +2849,7 @@
    "case": "demo shot 4/4",
    "part": "detect",
    "what": "dots drawn = detector centres, kept to 0.001 px (worst, px)",
-   "shown": 0.0006433499424068256,
+   "shown": 0.000676276732266279,
    "want": 0,
    "tol": 0.0007071067811865476,
    "ok": true
@@ -2822,7 +2930,7 @@
    "case": "demo shot 4/4",
    "part": "match",
    "what": "locked corners on screen vs picture corners (worst, screen px)",
-   "shown": 1.0040729144423295,
+   "shown": 1.0040729144423057,
    "want": 0,
    "tol": 1.5,
    "ok": true
@@ -3032,9 +3140,252 @@
   },
   {
    "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 1 lands where its own solve put it (latitude)",
+   "shown": 17.863571818474707,
+   "want": 17.863571818474707,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 1 lands where its own solve put it (longitude)",
+   "shown": 101.18675766222137,
+   "want": 101.18675766222137,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 2 lands where its own solve put it (latitude)",
+   "shown": 17.965043414899938,
+   "want": 17.965043414899938,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 2 lands where its own solve put it (longitude)",
+   "shown": 102.1834527015653,
+   "want": 102.1834527015653,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 3 lands where its own solve put it (latitude)",
+   "shown": 17.081247050515614,
+   "want": 17.081247050515614,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 3 lands where its own solve put it (longitude)",
+   "shown": 102.23462770928187,
+   "want": 102.23462770928187,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 4 lands where its own solve put it (latitude)",
+   "shown": 16.997251117555397,
+   "want": 16.997251117555397,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 4 lands where its own solve put it (longitude)",
+   "shown": 101.28577836115426,
+   "want": 101.28577836115426,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "this shot is the last: its landing is the line's",
+   "shown": 17098.53689591655,
+   "want": 17098.53689591655,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "one shot alone: ± = the solver's for a session of one shot (km)",
+   "shown": 111,
+   "want": 111,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 1: where it lands with the shared error out, redone here (km)",
+   "shown": 0.002584267236952048,
+   "want": 0,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 1: that is inside the final circle (km, less than σ)",
+   "shown": 0.12131700383801822,
+   "want": 0,
+   "tol": 1.347244312653562,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 1: and was far from it alone (km, more than 20)",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 2: where it lands with the shared error out, redone here (km)",
+   "shown": 0.004409134937819967,
+   "want": 0,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 2: that is inside the final circle (km, less than σ)",
+   "shown": 0.11894594748128569,
+   "want": 0,
+   "tol": 1.347244312653562,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 2: and was far from it alone (km, more than 20)",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 3: where it lands with the shared error out, redone here (km)",
+   "shown": 0.0018748245043461265,
+   "want": 0,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 3: that is inside the final circle (km, less than σ)",
+   "shown": 0.06217060242484339,
+   "want": 0,
+   "tol": 1.347244312653562,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 3: and was far from it alone (km, more than 20)",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 4: where it lands with the shared error out, redone here (km)",
+   "shown": 0.0029582708399419934,
+   "want": 0,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 4: that is inside the final circle (km, less than σ)",
+   "shown": 0.06854410299631461,
+   "want": 0,
+   "tol": 1.347244312653562,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "shot 4: and was far from it alone (km, more than 20)",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "tilt error shown = the fit's",
+   "shown": 0.3082114551527214,
+   "want": 0.3082114551527214,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "circle before the other shots: ± one shot (km)",
+   "shown": 110.99999999999997,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "circle before the other shots: around this shot",
+   "shown": 0,
+   "want": 0,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "circle at the end: ± all shots (km)",
+   "shown": 1.347244312653562,
+   "want": 1.347244312653562,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shots",
+   "what": "circle at the end: around the answer",
+   "shown": 0,
+   "want": 0,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
    "part": "land",
    "what": "the answer is the centre of the last frame (px)",
-   "shown": 2.8421709430404007e-13,
+   "shown": 1.7053025658242404e-13,
    "want": 0,
    "tol": 0.5,
    "ok": true
@@ -3125,6 +3476,30 @@
    "what": "\"x 936.854 · y 184.183\" → 184.183",
    "shown": 184.183,
    "want": "y",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"เกณฑ์ 5σ ทั่วทั้งภาพ\" → 5",
+   "shown": 5,
+   "want": "k",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"ความสูงขยาย ×59\" → 59",
+   "shown": 59,
+   "want": "Emax",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"สัญญาณรบกวน · แสดงทุก 8 px\" → 8",
+   "shown": 8,
+   "want": "bg",
    "ok": true
   },
   {
@@ -3272,7 +3647,7 @@
   {
    "case": "demo shot 4/4",
    "part": "labels",
-   "what": "\"16.9973° N  101.2858° E\" → 16.9973",
+   "what": "\"16.9973° N  101.2858° E · ภาพเดียว\" → 16.9973",
    "shown": 16.9973,
    "want": "lat",
    "ok": true
@@ -3280,7 +3655,7 @@
   {
    "case": "demo shot 4/4",
    "part": "labels",
-   "what": "\"16.9973° N  101.2858° E\" → 101.2858",
+   "what": "\"16.9973° N  101.2858° E · ภาพเดียว\" → 101.2858",
    "shown": 101.2858,
    "want": "lon",
    "ok": true
@@ -3290,6 +3665,38 @@
    "part": "labels",
    "what": "label with no number",
    "shown": "© OpenStreetMap contributors",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"±111 กม. · 1 ภาพ\" → 111",
+   "shown": 111,
+   "want": "sigmaOne",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"±111 กม. · 1 ภาพ\" → 1",
+   "shown": 1,
+   "want": "scale",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"อีก 3 ภาพ · หันเครื่องไปทางอื่น\" → 3",
+   "shown": 3,
+   "want": "nOther",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"หักความเอียงคลาด 0.31° ที่ทุกภาพมีร่วมกัน\" → 0.31",
+   "shown": 0.31,
+   "want": "tiltDeg",
    "ok": true
   },
   {
@@ -3330,8 +3737,8 @@
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "parts",
-   "shown": "push,terrain,centre,detect,rays,match,earth,land",
-   "want": "push,terrain,centre,detect,rays,match,earth,land",
+   "shown": "push,terrain,centre,field,detect,rays,match,earth,land,descend,shots,final",
+   "want": "push,terrain,centre,field,detect,rays,match,earth,land,descend,shots,final",
    "ok": true
   },
   {
@@ -3347,16 +3754,34 @@
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "length (s)",
-   "shown": 48.6,
-   "want": 46,
-   "tol": 4,
+   "shown": 63.2,
+   "want": 62,
+   "tol": 3,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "final",
+   "what": "globe to map: largest change of the map's opacity in one frame",
+   "shown": 0.025874797155787277,
+   "want": 0,
+   "tol": 0.04,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "final",
+   "what": "globe to map: frames over which it comes in",
+   "shown": 54,
+   "want": 60,
+   "tol": 30,
    "ok": true
   },
   {
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "eye: largest frame-to-frame change in speed / top speed",
-   "shown": 0.02883576442897023,
+   "shown": 0.02415210102649606,
    "want": 0,
    "tol": 0.03,
    "ok": true
@@ -3365,7 +3790,7 @@
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "turning: largest frame-to-frame change in speed / top speed",
-   "shown": 0.014906883864898022,
+   "shown": 0.01437425838755259,
    "want": 0,
    "tol": 0.03,
    "ok": true
@@ -3374,7 +3799,7 @@
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "zoom: largest frame-to-frame change in speed / top speed",
-   "shown": 0.029103805454916563,
+   "shown": 0.024825656217457387,
    "want": 0,
    "tol": 0.03,
    "ok": true
@@ -3383,7 +3808,7 @@
    "case": "demo shot 4/4",
    "part": "shot",
    "what": "starts and ends at rest",
-   "shown": 8.472051145409943e-7,
+   "shown": 0.00003869587857567244,
    "want": 0,
    "tol": 0.001,
    "ok": true
@@ -3401,8 +3826,8 @@
    "case": "no tilt",
    "part": "shot",
    "what": "parts",
-   "shown": "push,terrain,centre,detect,rays,match,ask",
-   "want": "push,terrain,centre,detect,rays,match,ask",
+   "shown": "push,terrain,centre,field,detect,rays,match,ask",
+   "want": "push,terrain,centre,field,detect,rays,match,ask",
    "ok": true
   },
   {
@@ -3418,6 +3843,50 @@
    "case": "no tilt",
    "part": "ask",
    "what": "no Earth, no place, no map",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "one shot",
+   "part": "shot",
+   "what": "parts",
+   "shown": "push,terrain,centre,field,detect,rays,match,earth,land,descend",
+   "want": "push,terrain,centre,field,detect,rays,match,earth,land,descend",
+   "ok": true
+  },
+  {
+   "case": "one shot",
+   "part": "land",
+   "what": "ends on its own landing: circle ± (km) = solver",
+   "shown": 110.99999999999997,
+   "want": 111,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "one shot",
+   "part": "land",
+   "what": "circle around the landing (latitude)",
+   "shown": 17.863571818474707,
+   "want": 17.863571818474707,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "one shot",
+   "part": "land",
+   "what": "labelled as one shot, and how to shrink it",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "one shot",
+   "part": "land",
+   "what": "no other shots shown",
    "shown": 1,
    "want": 1,
    "tol": 0,

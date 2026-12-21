@@ -297,13 +297,15 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
   nearest place, km ± σ, bearing and an arrow that turns with the phone, corrected by the star fix (or the WMM declination);
   inside the circle it says "คุณอาจอยู่ที่นั่นแล้ว". Dragging and pinching never drop a pin.
 - **Method view** (D36–D39, D49–D56): never autoplays. ดูวิธีคิด → ดูแบบหนัง or ดูทีละขั้น.
-  - **The film** is one unbroken 49 s camera move through one 3D world. It pushes into one of the photo's stars until its pixels
-    are squares, raises them as a height map with the real background and 5σ threshold rising like water, and slides a dot to the
-    weighted centre. Then it pulls back as every detection lights up, orbits to the side as rays run from the photo behind the lens
-    out to the sky dome, and shows the solver's real decoy triangles failing for the solver's real reasons. The right triangle turns
-    by the solver's rotation and scale and locks onto the three stars, and the catalogue follows. Then it pulls out until the dome
-    surrounds the Earth, draws gravity and the point overhead, turns the Earth to the time of the shot, and pushes down into the map
-    and the error circle.
+  - **The film** is one unbroken camera move through one 3D world, 63 s for four shots (D50–D59). It pushes into one of the photo's
+    stars until its pixels are squares and raises them as a height map with the real background and 5σ threshold rising like
+    water. Then it pulls back and tilts until the whole photo is terrain: every detected star a peak of its own pixels, the
+    noise as bumps under one threshold plane across the photo, and only the peaks above it lit. Each peak shrinks into a point at
+    the detector's centroid as the terrain settles flat, and these are the photo's dots. Then rays run from the photo behind the
+    lens out to the sky dome, the solver's real decoy triangles fail for its real reasons, and the right triangle turns by the
+    solver's rotation and scale and locks on. The dome then surrounds the Earth: gravity and the point overhead, the Earth turned
+    to the time of the shot, and that one shot landing (labelled as one shot, with its ±111 km). The camera dives into the map,
+    the other shots land around it, the points close in as the shared tilt error is taken out, and the circle shrinks to ±1.35 km.
   - **ดูทีละขั้น** has 12 steps, each with a drawing, the formula, that photo's numbers and one sentence; back, next, jump; closing
     returns to the answer as it was.
 
@@ -312,18 +314,18 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 - **Typed angles and hand methods** (D43) end on a globe with each star's circle of position, and every hand step has a small drawing
   with its real numbers.
 - **Demo** (D40): one tap ("ดูเดโม (จำลอง)") runs four simulated shots through the real pipeline, the film, the map and a pin,
-  about 63 s, labelled simulated on every screen.
+  about 94 s, labelled simulated on every screen.
 - **Red mode** (D34) turns everything red, the map and film included. Thai by default, English in settings or tools.
 
 **Checks** (all in headless Chromium at iPhone 15 size on a 4-core Linux machine; none is an iPhone):
 
 | Check | Script | Result |
 |---|---|---|
-| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 98 film checks (pixels, centre, rotation, scale, lock, decoys, Earth, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
-| Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 48.6 s film with map |
+| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 151 film checks (pixels, the whole-photo terrain, centroids, rotation, scale, lock, decoys, Earth, each shot's landing, the corrected points, the shrinking circle, the map fade, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
+| Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 63.2 s film with map |
 | Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
 | Loads with no errors | `shots/smoke.cjs` | pass |
-| Frame cost (proxy for 60 fps, D45) | `shots/frame_cost.cjs` | at 2×: map p50 10.0 ms, p95 17.2 ms; film p50 8.3 ms, p95 21.5 ms (budget 16.7 ms), 544 of 2916 frames over. Played live with the resolution drop (`film_play.cjs`): 59.3 fps, 34 late frames; no-tilt 58.9 fps. Headless CPU drawing, not a phone. Real iPhone: T13 |
+| Frame cost (proxy for 60 fps, D45, D60) | `shots/frame_cost.cjs` | at 2×: map p50 9.5–11.6 ms, p95 16–19 ms; film p50 10.4–13.4 ms, p95 25–33 ms (budget 16.7 ms; runs on this VM vary by about 30%), about 1,000–1,200 of 3,792 frames over. Played live with the resolution drop (`film_play.cjs`): 57.9–58.1 fps, 105–124 late frames of about 3,700; no-tilt 57.6–58.0 fps. Headless CPU drawing, not a phone. Real iPhone: T13 |
 | First download | the service worker's file list | 48 files, 5.19 MB (limit 15 MB) |
 | In-app speed test | `shots/bench_browser.cjs` | 169/200 answered, all correct, p50 2.9 ms, p99 186 ms |
 
@@ -331,13 +333,18 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 
 | File | What | Made by |
 |---|---|---|
-| `film-th-simulated-4shots.mp4` | The one-shot film, 48.6 s, frame by frame at 60 fps | `shots/film_video.cjs` |
+| `film-th-simulated-4shots.mp4` | The one-shot film for four shots, 63.2 s, frame by frame at 60 fps | `shots/film_video.cjs` |
+| `film-th-simulated-1shot.mp4` | The film for one shot: it stops at that shot's landing and its ±111 km | `shots/film_video.cjs --shots 1` |
 | `film-th-simulated-notilt.mp4` | The film for a shot without tilt: it ends asking which way is down | `shots/film_video.cjs --notilt` |
 | `steps-th-simulated.mp4` | Step by step: answer → ดูวิธีคิด → 12 steps → a jump back → close to the answer | `shots/steps_video.cjs` |
 | `demo-th-simulated.mp4` | The one-tap demo, real time | `shots/demo_video.cjs` |
 | `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 of the first film (now the step view's scenes) | an earlier `film_video.cjs --style` |
 
 The step and demo videos are recorded in real time in headless Chromium, so a stutter in them says nothing about an iPhone.
+
+Stills of the film, the start, middle and end of each part with a contact sheet, are in [`screenshots/film/`](screenshots/film/)
+(four shots), [`screenshots/film-1shot/`](screenshots/film-1shot/) and [`screenshots/film-notilt/`](screenshots/film-notilt/), made by
+`shots/film_stills.cjs`.
 
 **Not tested yet** (needs a real iPhone or real people): T9–T17 in [TESTS.md](TESTS.md), listed in "What is still missing" below.
 
@@ -362,7 +369,7 @@ in the history of PR #1 (commit 9fe3917). They are in [`screenshots/`](screensho
 | ![](screenshots/08-answer-details.png) `08-answer-details` | The sheet pulled up: shots, stars, time | SIMULATED |
 | ![](screenshots/09-method-choose.png) `09-method-choose` | ดูวิธีคิด: the film or step by step | SIMULATED |
 | ![](screenshots/10-film-pixels.png) `10-film-pixels` | Film (one shot): pushed into one detected star until its pixels are squares | SIMULATED |
-| ![](screenshots/11-film-water.png) `11-film-water` | Film: brightness as height; the threshold (background + 5σ) rises like water | SIMULATED |
+| ![](screenshots/11-film-terrain.png) `11-film-terrain` | Film: the whole photo as terrain, every detected star a peak, the 5σ threshold plane across it | SIMULATED |
 | ![](screenshots/12-film-rays.png) `12-film-rays` | Film: the photo behind the lens, rays out to the sky dome | SIMULATED |
 | ![](screenshots/13-film-lock.png) `13-film-lock` | Film: the catalogue triangle locked onto the photo's three stars | SIMULATED |
 | ![](screenshots/14-film-earth.png) `14-film-earth` | Film: gravity, the point overhead, the Earth turned to the time of the shot | SIMULATED |

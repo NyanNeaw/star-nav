@@ -103,6 +103,7 @@ node star-nav-lab/shots/film_play.cjs                # the film live: fps and la
 node star-nav-lab/shots/bench_browser.cjs            # in-app speed test
 cd star-nav-lab/shots
 node film_video.cjs ../videos/film-th-simulated-4shots.mp4 --shots 4
+node film_video.cjs ../videos/film-th-simulated-1shot.mp4 --shots 1
 node film_video.cjs ../videos/film-th-simulated-notilt.mp4 --notilt
 node steps_video.cjs ../videos/steps-th-simulated.mp4
 node demo_video.cjs ../videos/demo-th-simulated.mp4

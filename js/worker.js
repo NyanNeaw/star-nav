@@ -114,7 +114,9 @@ function sessionAnswer(shots = SHOTS()) {
   // error of an uncalibrated phone, about 1 degree (REPORT.md, goal 1)
   const sigmaKm = res ? Math.max(res.sigmaKm, 0.05) : 111;
   return { lat: g.lat, lon: g.lon, astro: ast, dov: g.dov, shots: shots.length, turned: !!res, sigmaKm, chi2: res?.chi2, dof: res?.dof,
-    tiltDeg: res ? deg(Math.hypot(...res.tilt)) : null };
+    tiltDeg: res ? deg(Math.hypot(...res.tilt)) : null,
+    tilt: res ? res.tilt : null, bias: res ? res.bias : null,       // the shared tilt error (rad) and accelerometer bias (g) the fit found
+    fixed: res ? res.fixed.map(([la, lo]) => { const q = dov.toGeodetic(deg(la), deg(A.wrapPi(lo))); return [q.lat, q.lon]; }) : null };
 }
 
 function altitudes(m) {
