@@ -62,7 +62,7 @@ const scrollSheet = (p, y) => p.evaluate(y => { const e = document.querySelector
   // method view
   await p.click('#aMethod'); await snap(p, '09-method-choose');
   await p.click('#filmRoot [data-film]'); await p.waitForFunction(() => window.__film, null, { timeout: 20000 });
-  for (const [t, name] of [[4.3, '10-film-pixels'], [10.4, '11-film-water'], [21.6, '12-film-rays'], [31.2, '13-film-lock'], [40.2, '14-film-earth'], [48.5, '15-film-map']]) {
+  for (const [t, name] of [[4.3, '10-film-pixels'], [18.6, '11-film-terrain'], [28.1, '12-film-rays'], [37.7, '13-film-lock'], [46.7, '14-film-earth'], [63.1, '15-film-map']]) {
     await p.evaluate(t => { const f = window.__film; document.querySelector('[data-pp]').click(); f.seek(t); }, t);
     await snap(p, name, 300);
     await p.evaluate(() => document.querySelector('[data-pp]').click());

@@ -247,7 +247,8 @@ drawing in software on a 4-core Linux machine. They are a proxy, not a phone.
 4. hold the live camera on the sky for 10 s.
 **Record:** the share of frames over 16.7 ms and the worst frame, for each. Note the iPhone model. After the film, type
 `__film.dpr` in the Web Inspector console: 2 means the film never had to lower its resolution (DECISIONS D56); 1.5 or 1 means it
-did, and the step it took is part of the result.
+did, and the step it took is part of the result. In the film, also note the frames at 5–22 s (the whole photo as terrain, then
+its peaks shrinking into dots) and at 51–53 s (the dive into the map): those are the heaviest in Chromium (DECISIONS D60).
 **Pass:** at least 95% of frames under 16.7 ms in each, and no frame over 50 ms outside the first second of a screen.
 
 ## T14. The compass: held up vs flat, and the star fix
@@ -287,7 +288,7 @@ hand holding the phone (the shutter, ดูแผนที่, ถัดไป).
 ## T17. The judges' demo on the phone
 
 **Steps:** indoors, with the camera covered: open the app, press ดูเดโม (จำลอง) (or เครื่องมือ → เดโมทั้งเรื่อง).
-Do not touch it until it ends. **Record:** the time it takes (about 63 s in Chromium), whether every screen
+Do not touch it until it ends. **Record:** the time it takes (about 94 s in Chromium), whether every screen
 shows "ข้อมูลจำลอง ไม่ใช่ผลจริง" or "จำลอง", and whether หยุดเดโม stops it cleanly at any point.
 **Pass:** it runs to the map with a pin without a touch, and it is never possible to mistake it for a real fix.
 

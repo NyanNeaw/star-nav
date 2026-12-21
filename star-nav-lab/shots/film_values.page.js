@@ -44,6 +44,43 @@
     ck(cs, 'centre', 'x = Σ(I−b)x / Σ(I−b)', f.x, sx / sw, 1e-6); ck(cs, 'centre', 'y = Σ(I−b)y / Σ(I−b)', f.y, sy / sw, 1e-6);
     ck(cs, 'centre', 'x vs detector', f.x, q.x, 1e-9); ck(cs, 'centre', 'y vs detector', f.y, q.y, 1e-9);
     ck(cs, 'centre', 'window = 7 px', f.win, 7, 0);
+    // 4. the whole picture as terrain: every detection's own pixels, the floor between them, the threshold everywhere
+    {
+      const Q = T.peaks, pk = F.pk;
+      let worstW = 0, worstC = 0, worstB = 0, lit = 0, wpx = 0, worstT = 0;
+      pk.stars.forEach((q, j) => {
+        const ds = det.stars[j];
+        for (let jj = 0; jj < q.n; jj++) for (let i = 0; i < q.n; i++) { const x = q.x0 + i, y = q.y0 + jj; if (x < 0 || y < 0 || x >= d.w || y >= d.h) continue; worstW = Math.max(worstW, Math.abs(q.vals[jj * q.n + i] - lum[y * d.w + x])); wpx++; }
+        worstB = Math.max(worstB, Math.abs(q.bg - ds.bg), Math.abs(q.sg - ds.sg));
+        let sx = 0, sy = 0, sw = 0;   // the centre, from the window's own pixels
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = q.wx + dx, y = q.wy + dy, w = q.vals[(y - q.y0) * q.n + (x - q.x0)] - q.bg; if (w > 0) { sx += w * x; sy += w * y; sw += w; } }
+        worstC = Math.max(worstC, Math.hypot(sx / sw - ds.x, sy / sw - ds.y));
+        if (q.peak > q.thr) lit++;
+        worstT = Math.max(worstT, Math.abs(F.thrAt(q.px, q.py) - (ds.bg + Q.k * ds.sg)));
+      });
+      ck(cs, 'field', 'every detection rises as its own peak', pk.stars.length, det.stars.length, 0);
+      ck(cs, 'field', `each peak's pixels (${wpx} px in ${pk.stars.length} windows) = luminance (worst)`, worstW, 0, 0.005);
+      ck(cs, 'field', "each peak's background and σ = the detector's (worst)", worstB, 0, 1e-6);
+      ck(cs, 'field', 'each peak is above its own threshold (lit)', lit, det.stars.length, 0);
+      ck(cs, 'field', 'the water at each peak pixel = background + 5σ there (the grid is kept to 0.1 and 0.01; worst)', worstT, 0, 0.08);
+      ck(cs, 'detect', 'each peak shrinks into Σ(I−b)x/Σ(I−b) of its own pixels = the detector centre (worst, px)', worstC, 0, 1e-4);
+      ck(cs, 'detect', 'every detection is drawn as a point', T.detect.stars.length, det.stars.length, 0);
+      // the floor: every 8th pixel, except inside a detection's window, where that star's own pixels stand
+      const Fl = Q.floor, b = atob(Fl.px), u8 = Uint8Array.from(b, c => c.charCodeAt(0)), raw = new Uint16Array(u8.buffer);
+      let worstF = 0, swapped = 0, inside = 0;
+      for (let j = 0; j < Fl.ny; j++) for (let i = 0; i < Fl.nx; i++) {
+        const k = j * Fl.nx + i, x = Fl.ox + i * Fl.step, y = Fl.oy + j * Fl.step;
+        worstF = Math.max(worstF, Math.abs(raw[k] / 100 - lum[y * d.w + x]));
+        if (pk.floor.v[k] !== Math.fround(raw[k] / 100)) swapped++;
+        if (pk.stars.some(q => x >= q.x0 - 0.5 && x <= q.x0 + q.n - 0.5 && y >= q.y0 - 0.5 && y <= q.y0 + q.n - 0.5)) inside++;
+      }
+      ck(cs, 'field', `floor: every ${Fl.step}th pixel (${Fl.nx * Fl.ny}) = luminance (worst)`, worstF, 0, 0.005);
+      ck(cs, 'field', 'floor samples changed = those inside a detection\'s window', swapped, inside, 0);
+      F.seek(19.6);
+      ck(cs, 'field', 'the stretch of the heights is labelled', F.drawn.some(x => x.includes('×' + F.Emax)) ? 1 : 0, 1, 0);
+      ck(cs, 'field', 'the threshold over the whole picture is labelled', F.drawn.some(x => /ทั่วทั้งภาพ|whole photo/.test(x)) ? 1 : 0, 1, 0);
+      ck(cs, 'field', 'the sparse floor is labelled', F.drawn.some(x => x.includes(`${Fl.step} px`) || x.includes(`${Fl.step}th px`)) ? 1 : 0, 1, 0);
+    }
     // 4. every detection
     ck(cs, 'detect', 'stars found vs detector run again', f.nDet, det.stars.length, 0); ck(cs, 'detect', 'stars found vs solver', f.nDet, res.detected, 0);
     ck(cs, 'detect', 'dots drawn = detector centres, kept to 0.001 px (worst, px)', Math.max(...T.detect.stars.map((s, i) => Math.hypot(s[0] - det.stars[i].x, s[1] - det.stars[i].y))), 0, 0.0005 * Math.SQRT2);
@@ -65,7 +102,7 @@
     const corner = h.img.map((i, k) => { const p = rayToPixel(mtv(R0, cv[k]), camH); return Math.hypot(p[0] - det.stars[i].x, p[1] - det.stars[i].y); });
     ck(cs, 'match', 'R0 puts each catalogue corner on its star (worst, px)', Math.max(...corner), 0, 3);
     // the lock as drawn: catalogue corners on the picture's corners, on screen
-    F.seek(31.0);
+    F.seek(37.5);
     const scr = h.img.map((i, k) => { const a = F.P(F.C3[k]), b = F.P(F.imgDir(i, F.camNow)); return Math.hypot(a[0] - b[0], a[1] - b[1]); });
     ck(cs, 'match', 'locked corners on screen vs picture corners (worst, screen px)', Math.max(...scr), 0, 1.5);
     // the triangles it was compared with: each check redone here
@@ -100,6 +137,35 @@
     ck(cs, 'land', 'latitude shown vs solver', f.lat, z.latG, 0); ck(cs, 'land', 'longitude shown vs solver', f.lon, z.lonG, 0);
     ck(cs, 'land', '±σ vs solver', f.sigmaKm, res.session.sigmaKm, 1e-12); ck(cs, 'land', 'shots', f.nShots, 4, 0);
     ck(cs, 'land', 'map centre latitude vs solver', f.aLat, res.session.lat, 1e-12); ck(cs, 'land', 'map centre longitude vs solver', f.aLon, res.session.lon, 1e-12);
+    // 9-11. the other shots land around this one; the shared tilt error comes out; the circle shrinks
+    {
+      const all = window.__mvRaw.all, ss = T.session, fin = ss.final;
+      all.forEach((r, i) => {
+        ck(cs, 'shots', `shot ${i + 1} lands where its own solve put it (latitude)`, f.shots[i][0], r.res.trace.zenith.latG, 1e-12);
+        ck(cs, 'shots', `shot ${i + 1} lands where its own solve put it (longitude)`, f.shots[i][1], r.res.trace.zenith.lonG, 1e-12);
+      });
+      ck(cs, 'shots', 'this shot is the last: its landing is the line\'s', f.shots.at(-1)[0] * 1e3 + f.shots.at(-1)[1], f.lat * 1e3 + f.lon, 1e-9);
+      ck(cs, 'shots', 'one shot alone: ± = the solver\'s for a session of one shot (km)', f.sigmaOne, all[0].res.session.sigmaKm, 1e-12);
+      // the shared error taken out, redone here: each shot's zenith with the fit's tilt and bias removed
+      const { rotDev, devToCam } = await import(base + 'js/locate.js');
+      const nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, mxv = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+      const km = (a, b) => { const c = Math.sin(a[0] / D) * Math.sin(b[0] / D) + Math.cos(a[0] / D) * Math.cos(b[0] / D) * Math.cos((b[1] - a[1]) / D); return Math.acos(Math.min(1, c)) * 6371.0088; };
+      const off = [fin.lat - fin.astro.lat, fin.lon - fin.astro.lon];
+      all.forEach((r, i) => {
+        const Ti = r.res.trace, ctx = A.makeContext(r.d.utcMs, eop), up = nrm(Ti.shot.up.map((x, k) => x - fin.bias[k]));
+        const [la, lo] = A.latLonFromZenith(nrm(mxv(Ti.shot.R, devToCam(rotDev(up, fin.tilt)))), ctx);
+        ck(cs, 'shots', `shot ${i + 1}: where it lands with the shared error out, redone here (km)`, km([la * D + off[0], lo * D + off[1]], f.fixed[i]), 0, 0.05);
+        ck(cs, 'shots', `shot ${i + 1}: that is inside the final circle (km, less than σ)`, km(f.fixed[i], [f.aLat, f.aLon]), 0, f.sigmaKm);
+        ck(cs, 'shots', `shot ${i + 1}: and was far from it alone (km, more than 20)`, km(f.shots[i], [f.aLat, f.aLon]) > 20 ? 1 : 0, 1, 0);
+      });
+      ck(cs, 'shots', 'tilt error shown = the fit\'s', f.tiltDeg, Math.hypot(...fin.tilt) * D, 1e-9);
+      F.seek(53.6);
+      ck(cs, 'shots', 'circle before the other shots: ± one shot (km)', F.circle.km, f.sigmaOne, 1e-9);
+      ck(cs, 'shots', 'circle before the other shots: around this shot', km([F.circle.lat, F.circle.lon], [f.lat, f.lon]), 0, 1e-6);
+      F.seek(F.duration);
+      ck(cs, 'shots', 'circle at the end: ± all shots (km)', F.circle.km, f.sigmaKm, 1e-9);
+      ck(cs, 'shots', 'circle at the end: around the answer', km([F.circle.lat, F.circle.lon], [f.aLat, f.aLon]), 0, 1e-6);
+    }
     // the error circle on screen: radius in screen px = σ in px at the map's scale
     F.seek(F.duration);
     const c = F.P(F.earthPt(f.aLat, f.aLon, f.gast)), mv = F.o.map && F.o.map.view;
@@ -126,15 +192,19 @@
     ck(cs, 'labels', 'the shot time is shown', [...seen].some(x => x.includes(f.utc)) ? 1 : 0, 1, 0);
     ck(cs, 'labels', 'simulated shots are labelled simulated', [...seen].some(x => /ข้อมูลจำลอง|SIMULATED/.test(x)) ? 1 : 0, 1, 0);
     // one shot: parts back to back, about 45 s, the camera's speed never jumps
-    ck(cs, 'shot', 'parts', F.parts.map(p => p.id).join(','), 'push,terrain,centre,detect,rays,match,earth,land');
+    ck(cs, 'shot', 'parts', F.parts.map(p => p.id).join(','), 'push,terrain,centre,field,detect,rays,match,earth,land,descend,shots,final');
     ck(cs, 'shot', 'parts are back to back', F.parts.every((p, i) => i === 0 ? p.a === 0 : p.a === F.parts[i - 1].b) ? 1 : 0, 1, 0);
-    ck(cs, 'shot', 'length (s)', F.duration, 46, 4);
+    ck(cs, 'shot', 'length (s)', F.duration, 62, 3);
     // speed per frame at 60 fps: of the eye (relative to how far it is from what it looks at), of its turning and of its zoom
     const sp = [];
     for (let i = 0; i <= F.duration * 60; i++) {
       F._cam(i / 60); const V = F.V;
-      sp.push({ eye: V.eye, fwd: V.fwd, up: V.up, dist: V.dist, fov: V.fov });
+      sp.push({ eye: V.eye, fwd: V.fwd, up: V.up, dist: V.dist, fov: V.fov, map: F._mapAlpha(i / 60) });
     }
+    // the map comes in under the globe as the camera dives: no frame jumps
+    const mapStep = Math.max(...sp.slice(1).map((v, i) => Math.abs(v.map - sp[i].map)));
+    ck(cs, 'final', 'globe to map: largest change of the map\'s opacity in one frame', mapStep, 0, 0.04);
+    ck(cs, 'final', 'globe to map: frames over which it comes in', sp.filter(v => v.map > 0.02 && v.map < 0.98).length, 60, 30);
     const speed = sp.slice(1).map((v, i) => { const u = sp[i]; return { m: Math.hypot(...v.eye.map((x, j) => x - u.eye[j])) / Math.min(v.dist, u.dist), r: ang(v.fwd, u.fwd) + ang(v.up, u.up), z: Math.abs(Math.log(v.dist / u.dist)) + Math.abs(v.fov - u.fov) / 60 }; });
     const jump = k => Math.max(...speed.slice(1).map((v, i) => Math.abs(v[k] - speed[i][k])));
     const top = k => Math.max(...speed.map(v => v[k]));
@@ -150,14 +220,24 @@
   /* ---------------------------------------------------------------- no tilt */
   {
     const cs = 'no tilt', T = window.__mvRaw.notilt.res.trace, F = await film(T);
-    ck(cs, 'shot', 'parts', F.parts.map(p => p.id).join(','), 'push,terrain,centre,detect,rays,match,ask');
+    ck(cs, 'shot', 'parts', F.parts.map(p => p.id).join(','), 'push,terrain,centre,field,detect,rays,match,ask');
     F.seek(F.duration);
     ck(cs, 'ask', 'ends asking which way is down', F.drawn.some(x => /ทางไหนคือข้างล่าง|Which way is down/.test(x)) ? 1 : 0, 1, 0);
     ck(cs, 'ask', 'no Earth, no place, no map', F.Hm === null && F.facts.lat == null && F.facts.sigmaKm == null ? 1 : 0, 1, 0);
   }
+  /* ---------------------------------------------------------------- one shot only: it stops at its landing, with its real error */
+  {
+    const cs = 'one shot', r = window.__mvRaw.all[0], T = r.res.trace, F = await film(T), z = T.zenith;
+    ck(cs, 'shot', 'parts', F.parts.map(p => p.id).join(','), 'push,terrain,centre,field,detect,rays,match,earth,land,descend');
+    F.seek(F.duration);
+    ck(cs, 'land', 'ends on its own landing: circle ± (km) = solver', F.circle.km, r.res.session.sigmaKm, 1e-9);
+    ck(cs, 'land', 'circle around the landing (latitude)', F.circle.lat, z.latG, 1e-12);
+    ck(cs, 'land', 'labelled as one shot, and how to shrink it', F.drawn.some(x => /1 ภาพ|1 shot/.test(x)) && F.drawn.some(x => /ถ่ายเพิ่ม|shoot again/.test(x)) ? 1 : 0, 1, 0);
+    ck(cs, 'land', 'no other shots shown', F.drawn.some(x => /อีก \d+ ภาพ|more shots/.test(x)) ? 0 : 1, 1, 0);
+  }
   /* ---------------------------------------------------------------- an older saved result: no pixels kept */
   {
-    const cs = 'saved before pixels were kept', T = { ...window.__mvRaw.four.res.trace, patch: null }, F = await film(T);
+    const cs = 'saved before pixels were kept', T = { ...window.__mvRaw.four.res.trace, patch: null, peaks: null }, F = await film(T);
     let ok = true; try { for (let t = 0; t < F.duration; t += 0.5) F.seek(t); } catch (e) { ok = false; }
     ck(cs, 'shot', 'plays without the star\'s pixels', ok ? 1 : 0, 1, 0);
   }

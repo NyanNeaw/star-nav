@@ -159,7 +159,9 @@ export function solveSession(shots, prior = {}) {
   const R_E = A.EARTH_R_KM;
   const sN = Math.sqrt(cov[0][0]) * R_E, sE = Math.sqrt(cov[1][1]) * Math.cos(x[0]) * R_E;
   const chi2 = resid(x).slice(0, 2 * shots.length).reduce((s, v) => s + v * v, 0);
-  return { lat: x[0], lon: A.wrapPi(x[1]), tilt: [x[2], x[3], x[4]], bias: [x[5], x[6], x[7]], cov, sigmaNkm: sN, sigmaEkm: sE, sigmaKm: Math.hypot(sN, sE) / Math.SQRT2, chi2, dof: 2 * shots.length - 2 };
+  // each shot's own zenith with the shared tilt error and bias taken out (for the method film; not used above)
+  const fixed = shots.map(s => A.latLonFromZenith(zenOf(s, [x[2], x[3], x[4]], [x[5], x[6], x[7]]), s.ctx));
+  return { lat: x[0], lon: A.wrapPi(x[1]), tilt: [x[2], x[3], x[4]], bias: [x[5], x[6], x[7]], fixed, cov, sigmaNkm: sN, sigmaEkm: sE, sigmaKm: Math.hypot(sN, sE) / Math.SQRT2, chi2, dof: 2 * shots.length - 2 };
 }
 /* rotate a device-frame vector by a small rotation e (radians) */
 export function rotDev(v, e) {
