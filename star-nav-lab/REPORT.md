@@ -328,6 +328,7 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 | Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 63.2 s film with map |
 | Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
 | Loads with no errors | `shots/smoke.cjs` | pass |
+| An opened photo always has a way out (D62) | `shots/ways_out.cjs` | 17 checks, with the simulated camera and with none: shoot again, back to camera, see the result, start over, an unreadable file |
 | Frame cost (proxy for 60 fps, D45, D60) | `shots/frame_cost.cjs` | at 2×: map p50 9.5–11.6 ms, p95 16–19 ms; film p50 10.4–13.4 ms, p95 25–33 ms (budget 16.7 ms; runs on this VM vary by about 30%), about 1,000–1,200 of 3,792 frames over. Played live with the resolution drop (`film_play.cjs`): 57.9–58.1 fps, 105–124 late frames of about 3,700; no-tilt 57.6–58.0 fps. Headless CPU drawing, not a phone. Real iPhone: T13 |
 | First download | the service worker's file list | 48 files, 5.19 MB (limit 15 MB) |
 | In-app speed test | `shots/bench_browser.cjs` | 169/200 answered, all correct, p50 2.9 ms, p99 186 ms |

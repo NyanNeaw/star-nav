@@ -515,3 +515,20 @@ the dropped pairs, each round's miss, the refraction example and the last pass. 
 The regional map view now fits the height labels can use, so in the step view's shorter canvas the ±111 km circle and its label
 stay on screen. On a phone held upright the film is unchanged. `js/scenes.js` is removed and the cache is now `starnav-13`.
 The chooser now says the film lasts about a minute, not 40 s.
+
+**D62. An opened photo always has a way out.** Opening a photo turns the camera off. The sky screen hid the shutter and the
+open-photo button whenever the camera was off. It also kept the "no camera" panel hidden because a frame was showing. So after
+"ถ่ายอีกครั้ง" (shoot again) on a photo with no stars or no match, or after the answer's back arrow, only ⋮, settings and red
+mode were left, and the photo stayed on screen for good (reported from an iPhone).
+
+There is now a fourth camera state, `photo` (a photo is open, no live camera):
+- **กลับไปกล้อง** (back to camera, with a camera icon) takes the shutter's place. It closes the photo and turns the camera on. If
+  the camera can't start, it goes to the no-camera screen, which offers open photo, try again and the demo.
+- The open-photo button stays, to try another picture.
+- **ดูผล** (see the result) brings the photo's answer back.
+- **ถ่ายอีกครั้ง** on a photo's answer now goes back to the live camera, not to the photo.
+- A file the browser can't decode now says "อ่านรูปนี้ไม่ได้" with what to try. Before, it showed the generic error box with a
+  stack trace.
+
+`shots/ways_out.cjs` checks these paths with the simulated camera and with no camera at all: 17 checks, all passing. Cache
+`starnav-14`.

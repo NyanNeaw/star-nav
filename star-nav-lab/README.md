@@ -37,6 +37,7 @@ shots/    shoot.cjs          every screen at iPhone size into screenshots/ (simu
           frame_cost.cjs     time per frame of the map and the film
           film_values.page.js  the film against the solver, run by method_values.cjs
           film_play.cjs      the film played live: frames per second and late frames
+          ways_out.cjs       an opened photo always has a way back to the camera
           film_stills.cjs    stills of the film: start, middle and end of each part
           film_lib.cjs       opens the film on simulated shots, for the film scripts
           bench_browser.cjs  the in-app speed test

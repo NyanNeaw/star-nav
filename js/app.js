@@ -47,7 +47,12 @@ const app = {
   dirs: [false, false, false, false],   // N E S W covered by camera shots
   shots: 0, places: null, starList: [], info: null,
 };
-const setScreen = s => { app.screen = s; document.body.dataset.screen = s; };
+const setScreen = s => { app.screen = s; document.body.dataset.screen = s; syncSky(); };
+/* a photo is open (no live camera): the way back to the camera takes the shutter's place, and the result can be seen again */
+function syncSky() {
+  const photo = document.body.dataset.cam === 'photo';
+  $('camBack').hidden = !photo; $('ansShow').hidden = !(photo && app.answer);
+}
 /* A test hook: a headless browser with a SIMULATED camera feed sets this, so
    every result from it is labelled simulated (star-nav-lab/shots/fakecam.cjs). */
 const SIMFEED = !!window.__starnavSimFeed;
@@ -143,8 +148,9 @@ async function startCamera() {
     sky.listen();
     return true;
   } catch (e) {
-    $('video').hidden = true; $('shutter').disabled = true; document.body.dataset.cam = 'off';
+    $('video').hidden = true; $('shutter').disabled = true; document.body.dataset.cam = app.frame && app.photo ? 'photo' : 'off';
     if (!app.frame) $('empty').hidden = false;
+    syncSky();
     if (app.ready) status('stNoCam');
     return false;
   }
@@ -331,7 +337,7 @@ function renderAnswer(a) {
 }
 function wireAnswer() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
-  on('aAgain', backToSky); on('aBack2', backToSky); on('aMore', backToSky);
+  on('aAgain', () => (document.body.dataset.cam === 'photo' ? backToCamera() : backToSky())); on('aBack2', backToSky); on('aMore', backToSky);
   on('aMap', () => openMap());
   on('aMethod', () => openMethod());
   on('aNew', startOver);
@@ -354,6 +360,17 @@ function backToSky() {
   renderPips();
 }
 $('ansBack').addEventListener('click', backToSky);
+/* close the open photo and go back to the live camera (or, with no camera, to the screen that says what to do) */
+async function backToCamera() {
+  if (app.busy) return;
+  app.photo = null; app.frame = null; app.answer = null; app.trace = null;
+  sheet.hide(); drawFrame(); clearLights(); setScreen('sky');
+  const ok = await startCamera();
+  if (ok) status('stReady');
+  renderPips(); syncSky();
+}
+$('camBack').addEventListener('click', backToCamera);
+$('ansShow').addEventListener('click', () => { if (app.answer) { setScreen('answer'); sheet.show(0); } });
 async function startOver() {
   if (app.shots && !(await ask(t('newQ'), t('newText', { n: app.shots }), t('newGo')))) return;
   await call('reset'); compass.clearFixes();
@@ -398,12 +415,14 @@ async function openPhoto(file) {
     tools.hide(); closePanel();
     const buf = await file.arrayBuffer();
     let ex = null; try { ex = readExif(buf); } catch (e) { ex = null; }
-    const bmp = await createImageBitmap(new Blob([buf]), { imageOrientation: 'from-image' });
+    let bmp;
+    try { bmp = await createImageBitmap(new Blob([buf]), { imageOrientation: 'from-image' }); }
+    catch (e) { dialog({ title: t('badPhotoTitle'), text: t('badPhotoText') }); return; }   // not a picture this browser can read: say so plainly
     const sc = Math.min(1, 2016 / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     cv.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, w, h);
-    sky.stop(); $('video').hidden = true; $('empty').hidden = true; document.body.dataset.cam = 'off';
+    sky.stop(); $('video').hidden = true; $('empty').hidden = true; document.body.dataset.cam = 'photo';
     setFrame(cv); clearLights();
     const tzEx = parseTz(ex?.offsetTimeOriginal);
     const time = ex?.localMs ? { utcMs: ex.localMs - (tzEx ?? phoneTzH()) * 3600e3, tzH: tzEx ?? phoneTzH(), source: 'exif' } : null;

@@ -1,0 +1,269 @@
+{
+ "checks": 17,
+ "failed": 0,
+ "errors": [],
+ "list": [
+  {
+   "case": "camera",
+   "what": "starts on the live camera with the shutter",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "on",
+    "shutter": true,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": true,
+    "empty": false,
+    "again": false,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "camera",
+   "what": "no stars: the answer offers shoot again",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "shoot again → the live camera, shutter ready, photo gone",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "on",
+    "shutter": true,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "camera",
+   "what": "photo open: back to camera shown",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "photo open: open another photo shown",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "photo open: see the result shown",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "photo open: no shutter",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "see the result → the answer again",
+   "ok": true,
+   "shown": {
+    "screen": "answer",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "back to camera → the live camera, shutter ready",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "on",
+    "shutter": true,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "camera",
+   "what": "stars, no time: photo open with back to camera",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": false,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "camera",
+   "what": "start over → the live camera",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "on",
+    "shutter": true,
+    "camBack": true,
+    "ansShow": false,
+    "photoBtn": true,
+    "empty": false,
+    "again": false,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "no camera",
+   "what": "starts on the no-camera screen",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "off",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": true,
+    "again": false,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "no camera",
+   "what": "unreadable file: says so plainly, no stack trace",
+   "ok": true,
+   "shown": "อ่านรูปนี้ไม่ได้ไฟล์นี้ไม่ใช่รูปที่เครื่องนี้เปิดได้ ลองรูป JPEG, PNG หรือ HEIC จากกล้องปิด"
+  },
+  {
+   "case": "no camera",
+   "what": "unreadable file: closes back to the no-camera screen",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "off",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": true,
+    "again": false,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "no camera",
+   "what": "shoot again with no camera → the no-camera screen (open photo, try again, demo)",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "off",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": true,
+    "again": true,
+    "photoOn": false
+   }
+  },
+  {
+   "case": "no camera",
+   "what": "photo open: back to camera and see the result shown",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "photo",
+    "shutter": false,
+    "camBack": true,
+    "ansShow": true,
+    "photoBtn": true,
+    "empty": false,
+    "again": true,
+    "photoOn": true
+   }
+  },
+  {
+   "case": "no camera",
+   "what": "back to camera with no camera → the no-camera screen",
+   "ok": true,
+   "shown": {
+    "screen": "sky",
+    "cam": "off",
+    "shutter": false,
+    "camBack": false,
+    "ansShow": false,
+    "photoBtn": false,
+    "empty": true,
+    "again": true,
+    "photoOn": false
+   }
+  }
+ ]
+}
