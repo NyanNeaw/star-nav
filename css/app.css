@@ -248,6 +248,11 @@ h3.sub { font-size: 13px; font-weight: 600; color: var(--dim); letter-spacing: .
 .item .ii img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
 body[data-cam=off][data-screen=sky] #reticle, body[data-cam=off][data-screen=sky] #tape, body[data-cam=off][data-screen=sky] .guide,
 body[data-cam=off][data-screen=sky] #shutter, body[data-cam=off][data-screen=sky] #photoBtn { visibility: hidden; }
+/* a photo is open: no aim, no shutter. Back to the camera takes the shutter's place; open another, or see the result again */
+body[data-cam=photo][data-screen=sky] #reticle, body[data-cam=photo][data-screen=sky] #tape, body[data-cam=photo][data-screen=sky] .guide,
+body[data-cam=photo][data-screen=sky] #shutter { display: none; }
+#camBack { min-height: 54px; padding: 0 22px; font-size: 16px; }
+#ansShow { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 104px); }
 
 /* ------------------------------------------------------------ the method view */
 @font-face { font-family: Kanit; src: url(../fonts/Kanit-Black.woff2) format('woff2'); font-weight: 900; font-display: swap; }
