@@ -3,7 +3,9 @@
    Closing returns to the answer as it was. */
 import { t, getLang } from './i18n.js';
 import { $, esc, icon, calm } from './ui.js';
-import { Film, loadWorld } from './film.js';
+import { Film } from './film.js';
+import { Scenes } from './scenes.js';
+import { loadWorld } from './world.js';
 import { loadMap, MapView } from './map.js';
 
 let world = null, mapData = null;
@@ -38,9 +40,8 @@ function safeTop() {
 }
 function stop() { cancelAnimationFrame(raf); raf = 0; film = null; }
 
-export async function makeFilm(canvas, trace, ctx, opts = {}) {
+async function prep(trace, ctx, opts) {
   await assets();
-  try { await document.fonts.load('900 40px Kanit'); } catch (e) { /* the fallback font still reads */ }
   const w = opts.w || innerWidth, h = opts.h || innerHeight, dpr = opts.dpr || Math.min(devicePixelRatio || 1, 2);
   let map = null;
   if (mapData && trace.session?.final) {
@@ -48,7 +49,20 @@ export async function makeFilm(canvas, trace, ctx, opts = {}) {
     const view = new MapView(cv, mapData, ctx.places || null, { interactive: false, size: { w, h, dpr }, lang: getLang(), lite: true });
     map = { cv, view };
   }
-  const f = new Film(canvas, trace, ctx.frame || null, { style: opts.style || localStorage.getItem('starnav.filmStyle') || 'dome', calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
+  return { w, h, dpr, map };
+}
+/* the film: one unbroken shot */
+export async function makeFilm(canvas, trace, ctx, opts = {}) {
+  const { w, h, dpr, map } = await prep(trace, ctx, opts);
+  const f = new Film(canvas, trace, ctx.frame || null, { calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
+  f.resize(w, h, dpr);
+  return f;
+}
+/* the step view's scenes */
+export async function makeScenes(canvas, trace, ctx, opts = {}) {
+  const { w, h, dpr, map } = await prep(trace, ctx, opts);
+  try { await document.fonts.load('900 40px Kanit'); } catch (e) { /* the fallback font still reads */ }
+  const f = new Scenes(canvas, trace, ctx.frame || null, { style: opts.style || 'dome', calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
   f.resize(w, h, dpr);
   return f;
 }
@@ -80,9 +94,18 @@ async function playFilm(trace, ctx, close, o = {}) {
   const F = film;
   let t0 = performance.now(), paused = false, at = 0;
   const pp = root.querySelector('[data-pp]'), bar = root.querySelector('.fprog i');
+  // If this device cannot keep up (5 of the last 30 frames missed their turn), draw
+  // the film at a lower resolution, a step at a time: 2x, 1.5x, 1x. The shot is the same.
+  let last = 0, gaps = [], lastDrop = 0;
+  const keepUp = now => {
+    if (last && now - last < 250) gaps.push(now - last); last = now;   // (a pause or a hidden tab is not a slow frame)
+    if (gaps.length < 30) return;
+    const slow = gaps.filter(x => x > 25).length; gaps = [];
+    if (slow >= 5 && F.dpr > 1 && now - lastDrop > 1000) { lastDrop = now; F.resize(F.w, F.h, Math.max(1, F.dpr - 0.5)); }
+  };
   const tick = now => {
     if (film !== F) return;
-    if (!paused) at = (now - t0) / 1000;
+    if (!paused) { at = (now - t0) / 1000; keepUp(now); }
     F.seek(at); bar.style.width = `${100 * Math.min(1, at / F.duration)}%`;
     if (at >= F.duration) { if (o.auto) setTimeout(() => film === F && close(), 1200); else root.querySelector('.fend').hidden = false; return; }
     raf = requestAnimationFrame(tick);

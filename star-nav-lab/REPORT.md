@@ -296,9 +296,19 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 - **Map** (D41, D42): the offline OSM map of Thailand, the position as an error circle, never a dot. A tap drops a pin with the
   nearest place, km ± σ, bearing and an arrow that turns with the phone, corrected by the star fix (or the WMM declination);
   inside the circle it says "คุณอาจอยู่ที่นั่นแล้ว". Dragging and pinching never drop a pin.
-- **Method view** (D36–D39): never autoplays. ดูวิธีคิด → ดูแบบหนัง (a 40 s cut) or ดูทีละขั้น (12 steps, each with a drawing,
-  the formula, that photo's numbers and one sentence; back, next, jump; closing returns to the answer as it was). Enlargements are
-  labelled with the real value. Without a tilt it stops at "which way is down?". Saved results reopen it offline.
+- **Method view** (D36–D39, D49–D56): never autoplays. ดูวิธีคิด → ดูแบบหนัง or ดูทีละขั้น.
+  - **The film** is one unbroken 49 s camera move through one 3D world. It pushes into one of the photo's stars until its pixels
+    are squares, raises them as a height map with the real background and 5σ threshold rising like water, and slides a dot to the
+    weighted centre. Then it pulls back as every detection lights up, orbits to the side as rays run from the photo behind the lens
+    out to the sky dome, and shows the solver's real decoy triangles failing for the solver's real reasons. The right triangle turns
+    by the solver's rotation and scale and locks onto the three stars, and the catalogue follows. Then it pulls out until the dome
+    surrounds the Earth, draws gravity and the point overhead, turns the Earth to the time of the shot, and pushes down into the map
+    and the error circle.
+  - **ดูทีละขั้น** has 12 steps, each with a drawing, the formula, that photo's numbers and one sentence; back, next, jump; closing
+    returns to the answer as it was.
+
+  Every value in the film is checked against the solver. Exaggerations are labelled. Without a tilt it stops at "which way is
+  down?". Saved results reopen it offline.
 - **Typed angles and hand methods** (D43) end on a globe with each star's circle of position, and every hand step has a small drawing
   with its real numbers.
 - **Demo** (D40): one tap ("ดูเดโม (จำลอง)") runs four simulated shots through the real pipeline, the film, the map and a pin,
@@ -309,11 +319,11 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 
 | Check | Script | Result |
 |---|---|---|
-| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 12 film numbers: 0 mismatches; no-tilt ends on the question (D44) |
-| Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 40 s film with map |
+| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 98 film checks (pixels, centre, rotation, scale, lock, decoys, Earth, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
+| Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 48.6 s film with map |
 | Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
 | Loads with no errors | `shots/smoke.cjs` | pass |
-| Frame cost (proxy for 60 fps, D45) | `shots/frame_cost.cjs` | map p50 7.0 ms, p95 12.2 ms; film p50 2.1 ms, p95 15.2 ms (budget 16.7 ms). Real iPhone: T13 |
+| Frame cost (proxy for 60 fps, D45) | `shots/frame_cost.cjs` | at 2×: map p50 10.0 ms, p95 17.2 ms; film p50 8.3 ms, p95 21.5 ms (budget 16.7 ms), 544 of 2916 frames over. Played live with the resolution drop (`film_play.cjs`): 59.3 fps, 34 late frames; no-tilt 58.9 fps. Headless CPU drawing, not a phone. Real iPhone: T13 |
 | First download | the service worker's file list | 48 files, 5.19 MB (limit 15 MB) |
 | In-app speed test | `shots/bench_browser.cjs` | 169/200 answered, all correct, p50 2.9 ms, p99 186 ms |
 
@@ -321,11 +331,11 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 
 | File | What | Made by |
 |---|---|---|
-| `film-th-simulated-4shots.mp4` | The 40 s cinematic cut, frame by frame at 30 fps | `shots/film_video.cjs` |
-| `film-th-simulated-notilt.mp4` | The cut for a shot without tilt: it stops at the gravity step | `shots/film_video.cjs --notilt` |
+| `film-th-simulated-4shots.mp4` | The one-shot film, 48.6 s, frame by frame at 60 fps | `shots/film_video.cjs` |
+| `film-th-simulated-notilt.mp4` | The film for a shot without tilt: it ends asking which way is down | `shots/film_video.cjs --notilt` |
 | `steps-th-simulated.mp4` | Step by step: answer → ดูวิธีคิด → 12 steps → a jump back → close to the answer | `shots/steps_video.cjs` |
 | `demo-th-simulated.mp4` | The one-tap demo, real time | `shots/demo_video.cjs` |
-| `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 | `shots/film_video.cjs --style` |
+| `film-steps3-5-dome-vs-chart.mp4` | The two styles compared for steps 3–5 of the first film (now the step view's scenes) | an earlier `film_video.cjs --style` |
 
 The step and demo videos are recorded in real time in headless Chromium, so a stutter in them says nothing about an iPhone.
 
@@ -351,12 +361,12 @@ in the history of PR #1 (commit 9fe3917). They are in [`screenshots/`](screensho
 | ![](screenshots/07-answer-four-shots.png) `07-answer-four-shots` | Four shots: เลย, 610 m south of the town, ±1.3 km | SIMULATED |
 | ![](screenshots/08-answer-details.png) `08-answer-details` | The sheet pulled up: shots, stars, time | SIMULATED |
 | ![](screenshots/09-method-choose.png) `09-method-choose` | ดูวิธีคิด: the film or step by step | SIMULATED |
-| ![](screenshots/10-film-starlight.png) `10-film-starlight` | Film step 1: starlight onto the sensor, real focal length | SIMULATED |
-| ![](screenshots/11-film-triangles.png) `11-film-triangles` | Film: matching triangles | SIMULATED |
-| ![](screenshots/12-film-odds.png) `12-film-odds` | Film: could it be chance? | SIMULATED |
-| ![](screenshots/13-film-refraction.png) `13-film-refraction` | Film: refraction, exaggerated ×120 and labelled with the real value | SIMULATED |
-| ![](screenshots/14-film-touchdown.png) `14-film-touchdown` | Film: the zenith comes down to Earth | SIMULATED |
-| ![](screenshots/15-film-more-shots.png) `15-film-more-shots` | Film: more shots, smaller circle, on the OSM map | SIMULATED |
+| ![](screenshots/10-film-pixels.png) `10-film-pixels` | Film (one shot): pushed into one detected star until its pixels are squares | SIMULATED |
+| ![](screenshots/11-film-water.png) `11-film-water` | Film: brightness as height; the threshold (background + 5σ) rises like water | SIMULATED |
+| ![](screenshots/12-film-rays.png) `12-film-rays` | Film: the photo behind the lens, rays out to the sky dome | SIMULATED |
+| ![](screenshots/13-film-lock.png) `13-film-lock` | Film: the catalogue triangle locked onto the photo's three stars | SIMULATED |
+| ![](screenshots/14-film-earth.png) `14-film-earth` | Film: gravity, the point overhead, the Earth turned to the time of the shot | SIMULATED |
+| ![](screenshots/15-film-map.png) `15-film-map` | Film: down into the map and the error circle | SIMULATED |
 | ![](screenshots/16-steps-01.png) `16-steps-01` | Step view, step 1: drawing, formula, real numbers, one sentence | SIMULATED |
 | ![](screenshots/17-steps-04-triangles.png) `17-steps-04-triangles` | Step 4: the triangle and its side ratios | SIMULATED |
 | ![](screenshots/18-steps-06-odds.png) `18-steps-06-odds` | Step 6: the odds | SIMULATED |

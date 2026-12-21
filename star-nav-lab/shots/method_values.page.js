@@ -92,12 +92,13 @@
   }
 
   await S.call('reset');
-  const sessions = [], traces = [];
+  const sessions = [], traces = []; let last = null;
   for (let k = 0; k < 4; k++) {
-    const r = await shot(k); sessions.push(r.res.session); checkTrace(`demo shot ${k + 1}/4`, r, sessions); traces.push(r.res.trace);
+    const r = await shot(k); sessions.push(r.res.session); checkTrace(`demo shot ${k + 1}/4`, r, sessions); traces.push(r.res.trace); last = r;
   }
   await S.call('reset');
   const nt = await shot(1, null); checkTrace('no tilt', nt, []);
   window.__mvTraces = { four: traces[3], notilt: nt.res.trace };
+  window.__mvRaw = { four: last, notilt: nt };   // pixels and the solver's answer, for the film check
   return checks;
 })()

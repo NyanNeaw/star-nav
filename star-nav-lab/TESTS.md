@@ -236,7 +236,7 @@ says what to do.
 
 ## T13. 60 fps on a real iPhone
 
-**Why:** the frame times in REPORT.md (map p95 12 ms, film p95 15 ms) were measured in headless Chromium
+**Why:** the frame times in REPORT.md were measured in headless Chromium
 drawing in software on a 4-core Linux machine. They are a proxy, not a phone.
 
 **Needs:** a Mac with Safari, the iPhone on a cable, Safari → Settings → Advanced → Web Inspector on the phone.
@@ -245,7 +245,9 @@ drawing in software on a 4-core Linux machine. They are a proxy, not a phone.
 2. drag and pinch the map for 20 s at the country view and at street view;
 3. step through ดูทีละขั้น 1 → 12;
 4. hold the live camera on the sky for 10 s.
-**Record:** the share of frames over 16.7 ms and the worst frame, for each. Note the iPhone model.
+**Record:** the share of frames over 16.7 ms and the worst frame, for each. Note the iPhone model. After the film, type
+`__film.dpr` in the Web Inspector console: 2 means the film never had to lower its resolution (DECISIONS D56); 1.5 or 1 means it
+did, and the step it took is part of the result.
 **Pass:** at least 95% of frames under 16.7 ms in each, and no frame over 50 ms outside the first second of a screen.
 
 ## T14. The compass: held up vs flat, and the star fix

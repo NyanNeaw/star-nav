@@ -58,7 +58,7 @@ function photo(m) {
   out.centre = { ra: deg(ra), dec: deg(dec) };
   out.matches = ps.pairs.map(p => ({ ...starInfo(p.cat), x: det.stars[p.img].x, y: det.stars[p.img].y, confirmed: p.confirmed, ambiguous: p.ambiguous, residPx: Math.hypot(p.dx, p.dy) }));
   out.dut1 = ctx.dut1; out.dut1Known = ctx.dut1Known; out.dut1Predicted = ctx.dut1Predicted;
-  if (!m.upDev) { if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop }); return out; }
+  if (!m.upDev) { if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop, lum }); return out; }
   const s = solveShot(ps, det.stars, m.upDev, ctx, catalog.stars, { blend: catalog.blend, P: m.weather?.P, T: m.weather?.T, trace: !!m.trace });
   const sigma = m.sigmaUp ?? 0.02 * A.D2R;
   shots.push({ R: s.R, upDev: m.upDev, ctx, sigma, lat: s.lat, lon: s.lon, axisAz: s.axisAz, axisAlt: s.axisAlt, n: s.pairs.length, time: m.utcMs });
@@ -66,7 +66,7 @@ function photo(m) {
   out.session = sessionAnswer();
   // the two stars to give the student: this shot's named matches
   out.hand = handPayload(s.lat, s.lon, ctx, s.pairs.filter(p => p.confirmed && catalog.stars[p.cat][8]).map(p => p.cat), m.utcMs, m.weather);
-  if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop, s, shots, session: out.session, prefix: shots.map((_, k) => sessionAnswer(shots.slice(0, k + 1))), dov });
+  if (m.trace) out.trace = buildTrace({ m, det, ps, ptrace, ctx, catalog, eop, lum, s, shots, session: out.session, prefix: shots.map((_, k) => sessionAnswer(shots.slice(0, k + 1))), dov });
   return out;
 }
 

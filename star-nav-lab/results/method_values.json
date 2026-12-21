@@ -3,7 +3,7 @@
  "failedSolver": [],
  "rowsOnScreen": 101,
  "failedScreen": [],
- "filmNumbers": 12,
+ "filmChecks": 98,
  "failedFilm": [],
  "noTiltEndsAsk": true,
  "errors": [],
@@ -2603,101 +2603,833 @@
  ],
  "film": [
   {
-   "id": "light",
-   "text": "f = 1300.2 px",
-   "want": [
-    1300.1880932615509
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "225 pixel heights = luminance 0.3R+0.59G+0.11B (worst error)",
+   "shown": 0.0000048828125045474735,
+   "want": 0,
+   "tol": 0.005,
    "ok": true
   },
   {
-   "id": "detect",
-   "text": "200 ดวง",
-   "want": [
-    200
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "the star is the one the triangle used, or the brightest clean one",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
    "ok": true
   },
   {
-   "id": "rays",
-   "text": "f ≈ 1256 px",
-   "want": [
-    1256.2259370056852
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "peak pixel = detector peak",
+   "shown": 9370184,
+   "want": 9370184,
+   "tol": 0,
    "ok": true
   },
   {
-   "id": "triangles",
-   "text": "0.689 ≈ 0.688",
-   "want": [
-    0.6889735847803923,
-    0.6881626204465128
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "background",
+   "shown": 8.109999656677246,
+   "want": 8.109999656677246,
+   "tol": 1e-9,
    "ok": true
   },
   {
-   "id": "lock",
-   "text": "58 คู่",
-   "want": [
-    58
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "σ",
+   "shown": 2.274864373728633,
+   "want": 2.274864373728633,
+   "tol": 1e-9,
    "ok": true
   },
   {
-   "id": "odds",
-   "text": "P = 10^-201.8",
-   "want": [
-    -201.84629087755792
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "threshold = background + 5σ",
+   "shown": 19.48432152532041,
+   "want": 19.48432152532041,
+   "tol": 1e-9,
    "ok": true
   },
   {
-   "id": "distort",
-   "text": "0.29 px",
-   "want": [
-    0.2880554254115977
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "peak brightness",
+   "shown": 246.56,
+   "want": 246.56,
+   "tol": 1e-9,
    "ok": true
   },
   {
-   "id": "gravity",
-   "text": "δ = 16.9972°",
-   "want": [
-    16.997229701001913
-   ],
+   "case": "demo shot 4/4",
+   "part": "terrain",
+   "what": "peak is over the threshold",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
    "ok": true
   },
   {
-   "id": "refract",
-   "text": "98.0″",
-   "want": [
-    98.01296286111744
-   ],
+   "case": "demo shot 4/4",
+   "part": "centre",
+   "what": "x = Σ(I−b)x / Σ(I−b)",
+   "shown": 936.8541356406914,
+   "want": 936.8541356406914,
+   "tol": 0.000001,
    "ok": true
   },
   {
-   "id": "earth",
-   "text": "GAST 333.4974°",
-   "want": [
-    333.4973909529058
-   ],
+   "case": "demo shot 4/4",
+   "part": "centre",
+   "what": "y = Σ(I−b)y / Σ(I−b)",
+   "shown": 184.1829359406358,
+   "want": 184.1829359406358,
+   "tol": 0.000001,
    "ok": true
   },
   {
-   "id": "land",
-   "text": "16.9973°  101.2858°",
-   "want": [
-    16.997251117555397,
-    101.28577836115426
-   ],
+   "case": "demo shot 4/4",
+   "part": "centre",
+   "what": "x vs detector",
+   "shown": 936.8541356406914,
+   "want": 936.8541356406914,
+   "tol": 1e-9,
    "ok": true
   },
   {
-   "id": "shots",
-   "text": "±1.35 กม.",
-   "want": [
-    1.347244312653562
-   ],
+   "case": "demo shot 4/4",
+   "part": "centre",
+   "what": "y vs detector",
+   "shown": 184.1829359406358,
+   "want": 184.1829359406358,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "centre",
+   "what": "window = 7 px",
+   "shown": 7,
+   "want": 7,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "detect",
+   "what": "stars found vs detector run again",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "detect",
+   "what": "stars found vs solver",
+   "shown": 200,
+   "want": 200,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "detect",
+   "what": "dots drawn = detector centres, kept to 0.001 px (worst, px)",
+   "shown": 0.0006433499424068256,
+   "want": 0,
+   "tol": 0.0007071067811865476,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "rays",
+   "what": "guessed f is one the search tried",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "rays",
+   "what": "a dot, the lens and its sky point are on one line (rad)",
+   "shown": 0,
+   "want": 0,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "rays",
+   "what": "the photo is behind the lens",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "scale = longest side, picture / catalogue",
+   "shown": 1.0342981410700343,
+   "want": 1.034298141070035,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "corrected f = guess × scale",
+   "shown": 1299.312151408942,
+   "want": 1299.312151408942,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "turn = angle of R0",
+   "shown": 125.9851765601208,
+   "want": 125.9851765601208,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "R0 is a rotation (det)",
+   "shown": 1.0000000000579934,
+   "want": 1,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "R0 puts each catalogue corner on its star (worst, px)",
+   "shown": 2.3205947247854426,
+   "want": 0,
+   "tol": 3,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "locked corners on screen vs picture corners (worst, screen px)",
+   "shown": 1.0040729144423295,
+   "want": 0,
+   "tol": 1.5,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 1: size ratio",
+   "shown": 1.1578579099073028,
+   "want": 1.1578579099073034,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 1: reason",
+   "shown": "mirror",
+   "want": "mirror",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 1: handedness differs",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 2: size ratio",
+   "shown": 1.5079102984721449,
+   "want": 1.5079102984721455,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 2: reason",
+   "shown": "mirror",
+   "want": "mirror",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 2: handedness differs",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 3: size ratio",
+   "shown": 2.1609867788778003,
+   "want": 2.1609867788777977,
+   "tol": 0.000001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "decoy 3: reason",
+   "shown": "size",
+   "want": "size",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "pairs drawn: catalogue minus star = solver residual (worst, px)",
+   "shown": 0.0000012208911081001972,
+   "want": 0,
+   "tol": 0.01,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "match",
+   "what": "pairs matched",
+   "shown": 69,
+   "want": 69,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "GAST (the Earth turns by)",
+   "shown": 333.4973909529058,
+   "want": 333.4973909529058,
+   "tol": 1e-9,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "time shown",
+   "shown": "14:33:45",
+   "want": "14:33:45",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "zenith RA",
+   "shown": 74.78217274928413,
+   "want": 74.78217274928413,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "zenith Dec",
+   "shown": 16.997229701001913,
+   "want": 16.997229701001913,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "world up = the zenith the solver found (rad)",
+   "shown": 0,
+   "want": 0,
+   "tol": 1e-7,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "turned by GAST, the zenith point lands on the phone (km on the Earth)",
+   "shown": 0.003927106120773179,
+   "want": 0,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "before the turn it does not",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "latitude shown vs solver",
+   "shown": 16.997251117555397,
+   "want": 16.997251117555397,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "longitude shown vs solver",
+   "shown": 101.28577836115426,
+   "want": 101.28577836115426,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "±σ vs solver",
+   "shown": 1.347244312653562,
+   "want": 1.347244312653562,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "shots",
+   "shown": 4,
+   "want": 4,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "map centre latitude vs solver",
+   "shown": 17.48520014789378,
+   "want": 17.48520014789378,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "map centre longitude vs solver",
+   "shown": 101.72681301780914,
+   "want": 101.72681301780914,
+   "tol": 1e-12,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "the answer is the centre of the last frame (px)",
+   "shown": 2.8421709430404007e-13,
+   "want": 0,
+   "tol": 0.5,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "land",
+   "what": "map scale = film scale (px per km)",
+   "shown": 78.79294758823806,
+   "want": 78.79294817807899,
+   "tol": 0.00007879294758823806,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "ข้อมูลจำลอง ไม่ใช่ผลจริง",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"ภาพของคุณ 1134 × 1512 px\" → 1134",
+   "shown": 1134,
+   "want": "w",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"ภาพของคุณ 1134 × 1512 px\" → 1512",
+   "shown": 1512,
+   "want": "h",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"ยอด 246.56\" → 246.56",
+   "shown": 246.56,
+   "want": "peak",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"พื้นหลัง 8.11 · σ 2.27\" → 8.11",
+   "shown": 8.11,
+   "want": "bg",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"พื้นหลัง 8.11 · σ 2.27\" → 2.27",
+   "shown": 2.27,
+   "want": "sg",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"หน้าต่าง 7 × 7 px\" → 7",
+   "shown": 7,
+   "want": "win",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"หน้าต่าง 7 × 7 px\" → 7",
+   "shown": 7,
+   "want": "win",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"x 936.854 · y 184.183\" → 936.854",
+   "shown": 936.854,
+   "want": "x",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"x 936.854 · y 184.183\" → 184.183",
+   "shown": 184.183,
+   "want": "y",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"พบ 200 จุด\" → 200",
+   "shown": 200,
+   "want": "nDet",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"เลนส์ · เดา f 1256 px\" → 1256",
+   "shown": 1256,
+   "want": "fGuess",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "ไม่เข้า · กลับด้าน",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"ไม่เข้า · ขนาด ×2.16\" → 2.16",
+   "shown": 2.16,
+   "want": "decoyScale",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"หมุน 126.0° · ขนาด ×1.034\" → 126.0",
+   "shown": 126,
+   "want": "turn",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"หมุน 126.0° · ขนาด ×1.034\" → 1.034",
+   "shown": 1.034,
+   "want": "scale",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "ล็อกแล้ว",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Betelgeuse",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Pollux",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Procyon",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"จับคู่ได้ 69 ดวง\" → 69",
+   "shown": 69,
+   "want": "nPairs",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Castor",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Elnath",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "star name from the catalogue",
+   "shown": "Menkalinan",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "โลก · ไม่ตามสัดส่วน",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "แรงโน้มถ่วง",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"จุดเหนือศีรษะ · α 74.78° δ 17.00°\" → 74.78",
+   "shown": 74.78,
+   "want": "ra",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"จุดเหนือศีรษะ · α 74.78° δ 17.00°\" → 17.00",
+   "shown": 17,
+   "want": "dec",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"เวลาถ่าย 14:33:45 UTC · โลกหมุน 333.50°\" → 333.50",
+   "shown": 333.5,
+   "want": "gast",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"16.9973° N  101.2858° E\" → 16.9973",
+   "shown": 16.9973,
+   "want": "lat",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"16.9973° N  101.2858° E\" → 101.2858",
+   "shown": 101.2858,
+   "want": "lon",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "label with no number",
+   "shown": "© OpenStreetMap contributors",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"±1.35 กม. · 4 ภาพ\" → 1.35",
+   "shown": 1.35,
+   "want": "sigmaKm",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"±1.35 กม. · 4 ภาพ\" → 4",
+   "shown": 4,
+   "want": "nShots",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "the shot time is shown",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "simulated shots are labelled simulated",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "parts",
+   "shown": "push,terrain,centre,detect,rays,match,earth,land",
+   "want": "push,terrain,centre,detect,rays,match,earth,land",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "parts are back to back",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "length (s)",
+   "shown": 48.6,
+   "want": 46,
+   "tol": 4,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "eye: largest frame-to-frame change in speed / top speed",
+   "shown": 0.02883576442897023,
+   "want": 0,
+   "tol": 0.03,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "turning: largest frame-to-frame change in speed / top speed",
+   "shown": 0.014906883864898022,
+   "want": 0,
+   "tol": 0.03,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "zoom: largest frame-to-frame change in speed / top speed",
+   "shown": 0.029103805454916563,
+   "want": 0,
+   "tol": 0.03,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "shot",
+   "what": "starts and ends at rest",
+   "shown": 8.472051145409943e-7,
+   "want": 0,
+   "tol": 0.001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "calm",
+   "what": "reduced motion holds a still within a part",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "part": "shot",
+   "what": "parts",
+   "shown": "push,terrain,centre,detect,rays,match,ask",
+   "want": "push,terrain,centre,detect,rays,match,ask",
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "part": "ask",
+   "what": "ends asking which way is down",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "no tilt",
+   "part": "ask",
+   "what": "no Earth, no place, no map",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "saved before pixels were kept",
+   "part": "shot",
+   "what": "plays without the star's pixels",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
    "ok": true
   }
  ]

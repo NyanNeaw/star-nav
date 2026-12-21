@@ -35,8 +35,12 @@ shots/    shoot.cjs          every screen at iPhone size into screenshots/ (simu
           saved_offline.cjs  a saved result reopens offline with its method view
           method_values.cjs  every number in the method view against the solver (+ method_values.page.js)
           frame_cost.cjs     time per frame of the map and the film
+          film_values.page.js  the film against the solver, run by method_values.cjs
+          film_play.cjs      the film played live: frames per second and late frames
+          film_stills.cjs    stills of the film: start, middle and end of each part
+          film_lib.cjs       opens the film on simulated shots, for the film scripts
           bench_browser.cjs  the in-app speed test
-          film_video.cjs     the film as an MP4, frame by frame
+          film_video.cjs     the film as an MP4, frame by frame (60 fps)
           steps_video.cjs    the step view as an MP4, real time
           demo_video.cjs     the one-tap demo as an MP4, real time
           fake_sky_y4m.mjs, fakecam.cjs  a simulated camera feed for Chromium
@@ -95,6 +99,7 @@ node star-nav-lab/shots/offline.cjs                  # works offline; keeps othe
 node star-nav-lab/shots/saved_offline.cjs            # saved result + method view offline
 node star-nav-lab/shots/method_values.cjs            # method view numbers = solver numbers
 node star-nav-lab/shots/frame_cost.cjs               # ms per frame, map and film
+node star-nav-lab/shots/film_play.cjs                # the film live: fps and late frames
 node star-nav-lab/shots/bench_browser.cjs            # in-app speed test
 cd star-nav-lab/shots
 node film_video.cjs ../videos/film-th-simulated-4shots.mp4 --shots 4

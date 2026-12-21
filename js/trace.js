@@ -11,7 +11,23 @@ const r6 = x => Math.round(x * 1e6) / 1e6;
 const vec = v => v.map(r6);
 const mat = M => M.map(r => r.map(x => Math.round(x * 1e9) / 1e9));
 
-export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session, prefix, dov }) {
+/* The pixels around one detected star, exactly as the detector saw them, for
+   the film's close-up: a (2r+1)^2 patch of brightness centred on the peak,
+   the local background and noise the detector used there, its threshold
+   (background + k sigma) and the centroid window. The star is a corner of the
+   matched triangle when there is one (the film follows it), the brightest
+   unsaturated one of those, else the brightest unsaturated star. */
+function starPatch(lum, w, h, stars, k, prefer, r = 7) {
+  const ok = i => stars[i] && !stars[i].saturated && stars[i].px >= r && stars[i].py >= r && stars[i].px < w - r && stars[i].py < h - r;
+  let pick = (prefer || []).filter(ok).sort((a, b) => stars[b].peak - stars[a].peak)[0];
+  if (pick == null) pick = stars.findIndex((_, i) => ok(i));
+  if (pick == null || pick < 0) return null;
+  const q = stars[pick], px = [];
+  for (let y = q.py - r; y <= q.py + r; y++) for (let x = q.px - r; x <= q.px + r; x++) px.push(Math.round(lum[y * w + x] * 100) / 100);
+  return { i: pick, r, x0: q.px - r, y0: q.py - r, px, peakX: q.px, peakY: q.py, wx: q.wx, wy: q.wy, rad: 3, bg: q.bg, sg: q.sg, k, thr: q.bg + k * q.sg, x: q.x, y: q.y };
+}
+
+export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session, prefix, dov, lum }) {
   const T = { v: 1, kind: m.kind || (m.lum ? 'camera' : 'photo'), simulated: !!m.simulated, w: m.w, h: m.h, utcMs: m.utcMs };
   // 2. detection
   const G = det.background;
@@ -19,6 +35,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   T.detect = { k: m.sigma ?? 5, cell: G.cell, gx: G.gx, gy: G.gy, bg: Array.from(G.bg, x => Math.round(x * 10) / 10), sg: Array.from(G.sg, x => Math.round(x * 100) / 100),
     bgMed: med(G.bg), sgMed: med(G.sg), n: det.stars.length,
     stars: det.stars.slice(0, 120).map(q => [Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.flux), Math.round(q.snr * 10) / 10, q.npix]) };
+  T.patch = lum ? starPatch(lum, m.w, m.h, det.stars, T.detect.k, ps.ok && ps.hyp ? ps.hyp.img : null) : null;
   if (!ps.ok) { T.ok = false; T.reason = ps.reason; return T; }
   T.ok = true;
   // 3-7. plate solve
@@ -27,7 +44,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   const V = ps.vtrace || {};
   T.solve = {
     fGuesses: ptrace.fGuesses, nImg: ptrace.nImg, nSearch: ptrace.nSearch, hypotheses: ps.hypotheses, verified: ps.verified,
-    hyp: h ? { img: h.img, cat: h.cat, shapeImg: h.shapeImg, shapeCat: h.shapeCat, scale: h.scale, fGuess: h.fGuess, f: h.f, R0: mat(h.R0), hypothesesAt: h.hypotheses, box: h.box || [], triTried: h.triTried || null, keyTol: 0.012 } : null,
+    hyp: h ? { img: h.img, cat: h.cat, shapeImg: h.shapeImg, shapeCat: h.shapeCat, scale: h.scale, fGuess: h.fGuess, f: h.f, R0: mat(h.R0), hypothesesAt: h.hypotheses, box: h.box || [], triTried: h.triTried || null, keyTol: h.keyTol ?? 0.012, fTol: h.fTol ?? null } : null,
     tested: h ? h.tested.map(t => ({ img: t.img, cat: t.cat, k: t.k, ki: t.ki })) : [],
     stages: (V.stages || []).map(st => ({ magLim: st.magLim, radius: st.radius, n: st.pairs.length, pairs: st.pairs, rmsBefore: st.rmsBefore, rmsAfter: st.rmsAfter, f: st.f, k1: st.k1, R: mat(st.R) })),
     passes: V.passes || [], brightDrop: V.brightDrop || [],

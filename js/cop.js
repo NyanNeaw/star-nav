@@ -7,7 +7,7 @@
    crossing. Reduced motion shows the last frame. */
 import { t, getLang } from './i18n.js';
 import { esc, calm } from './ui.js';
-import { loadWorld } from './film.js';
+import { loadWorld } from './world.js';
 
 const D = Math.PI / 180;
 let world = null;

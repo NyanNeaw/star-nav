@@ -1,20 +1,31 @@
-/* The method film: one continuous camera move through the solve of one
-   picture, drawn from the solver's own trace. Every star, triangle, number and
-   angle is the user's; effects too small to see are enlarged and labelled with
-   the real value. The clock is deterministic (seek(t) draws time t), so the
-   same code plays in the app and renders frame by frame for the videos.
+/* The method film ("ดูแบบหนัง"): one unbroken shot through one 3D world.
 
-   Drawing: a 2D canvas with a small 3D camera computed on the CPU (no WebGL:
-   a few hundred points and lines per frame, and it renders the same in every
-   browser, headless included). */
-import { stepData, brightest, droppedPairs, refractionExample } from './methoddata.js';
-import { pixelToRay } from './solve.js';
+   Everything lives in one place and stays there: the lens at the origin, the
+   photo plane just behind it (a real camera's sensor), the sky dome around
+   it, the Earth under it and, at the end, the map. The camera glides, orbits,
+   pushes in and pulls out between them on one smooth path; there are no cuts,
+   titles or formulas (those are in the step view). Labels are small, sit next
+   to what they name and fade in and out.
+
+   Every pixel, star, triangle, angle and number comes from this picture's own
+   solve (the trace, js/trace.js). Brightness is drawn as height; the Earth,
+   the phone and the sky are not to scale, and the label says so.
+   star-nav-lab/shots/film_values.cjs checks every number against the solver.
+
+   The clock is deterministic: seek(t) draws time t. With reduced motion the
+   film is a row of stills, one per part, that crossfade.
+
+   World: Y up (the zenith), X east, -Z north; the observer (the lens) at the
+   origin; the sky dome has radius 1; the Earth (radius 0.3) sits under the
+   observer, so the dome surrounds it. */
+import { pixelToRay, rayToPixel, kabsch } from './solve.js';
 import { getLang } from './i18n.js';
 
-/* ------------------------------------------------------------ small vector kit */
+/* ------------------------------------------------------------ vectors */
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -23,14 +34,19 @@ const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2],
 const mxv = (M, v) => [dot(M[0], v), dot(M[1], v), dot(M[2], v)];
 const mtv = (M, v) => [M[0][0] * v[0] + M[1][0] * v[1] + M[2][0] * v[2], M[0][1] * v[0] + M[1][1] * v[1] + M[2][1] * v[2], M[0][2] * v[0] + M[1][2] * v[1] + M[2][2] * v[2]];
 const mm = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
-const T3 = M => [0, 1, 2].map(i => [M[0][i], M[1][i], M[2][i]]);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const D2R = Math.PI / 180;
+const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 function axisAngle(k, a) {
   k = norm(k); const c = Math.cos(a), s = Math.sin(a), C = 1 - c, [x, y, z] = k;
   return [[c + x * x * C, x * y * C - z * s, x * z * C + y * s], [y * x * C + z * s, c + y * y * C, y * z * C - x * s], [z * x * C - y * s, z * y * C + x * s, c + z * z * C]];
 }
-/* rotation matrix <-> quaternion, for a smooth spin of the catalogue */
+/* smooth 0..1 (no jump in speed at either end) */
+const ss = x => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
+const ramp = (t, a, b) => ss((t - a) / (b - a));
+/* in at a, out at b, each over r seconds */
+const fade = (t, a, b, r = 0.6) => Math.min(ramp(t, a, a + r), 1 - ramp(t, b - r, b));
+
 function quat(M) {
   const t = M[0][0] + M[1][1] + M[2][2];
   let q;
@@ -43,625 +59,845 @@ function quat(M) {
 function qmat([w, x, y, z]) {
   return [[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]];
 }
-function slerpM(A, B, t) {
+export function slerpM(A, B, t) {
   const a = quat(A); let b = quat(B); let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
   if (d < 0) { b = b.map(x => -x); d = -d; }
-  if (d > 0.9995) { const q = a.map((x, i) => x + (b[i] - x) * t); const l = Math.hypot(...q); return qmat(q.map(x => x / l)); }
+  if (d > 0.99995) { const q = a.map((x, i) => x + (b[i] - x) * t); const l = Math.hypot(...q); return qmat(q.map(x => x / l)); }
   const th = Math.acos(d), s = Math.sin(th);
   return qmat(a.map((x, i) => (Math.sin((1 - t) * th) * x + Math.sin(t * th) * b[i]) / s));
 }
+/* the angle a rotation matrix turns by, degrees */
+export const rotAngle = R => Math.acos(clamp((R[0][0] + R[1][1] + R[2][2] - 1) / 2, -1, 1)) / D2R;
 
-/* eases: whips (speed ramps) and settles */
-const E = {
-  out3: t => 1 - (1 - t) ** 3, in3: t => t * t * t, io3: t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
-  whip: t => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 2 ** (20 * t - 10) / 2 : (2 - 2 ** (-20 * t + 10)) / 2),
-  back: t => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; },
-};
-const seg = (p, a, b) => clamp((p - a) / (b - a));
+/* Monotone cubic through (t, y) keys (Fritsch-Carlson): no overshoot, speed
+   continuous everywhere, zero speed at the first and last key. */
+function curve(ts, ys) {
+  const n = ts.length, d = [], m = new Array(n).fill(0);
+  for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (ts[i + 1] - ts[i]));
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
+  }
+  return t => {
+    if (t <= ts[0]) return ys[0];
+    if (t >= ts[n - 1]) return ys[n - 1];
+    let i = 0; while (t > ts[i + 1]) i++;
+    const h = ts[i + 1] - ts[i], u = (t - ts[i]) / h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * ys[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * ys[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+}
 
-/* ------------------------------------------------------------ the cut */
-export const DUR = { light: 2.8, detect: 3.4, rays: 3.2, triangles: 4.0, lock: 3.0, odds: 3.2, distort: 3.0, gravity: 3.2, refract: 3.4, earth: 3.0, land: 3.6, shots: 4.2, ask: 4.0, nomatch: 3.0 };
-const ACC = '#ffb020', INK = '#eceef0', DIM = '#8b9097', BG = '#08090b', LINE = '#2c3036', BAD = '#ff8a6b';
+const SIDES = [[-0.5, 0, 0], [0.5, 0, 1], [0, -0.5, 2], [0, 0.5, 3]];
+const BG = '#040506', INK = '#eceef0', DIM = '#8b9097', FAINT = '#4a5058', LINE = '#1e2228', ACC = '#ffb020';
+const RE = 0.3, EARTH_KM = 6371.0088;
 
-/* world: the observer at the origin, Y up, X east, -Z north; the sky dome has radius 1 */
-const altaz = (alt, az) => [Math.sin(az * D2R) * Math.cos(alt * D2R), Math.sin(alt * D2R), -Math.cos(az * D2R) * Math.cos(alt * D2R)];
+/* a soft round glow, drawn once */
+function glow(rgb) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.1, `rgba(${rgb},0.95)`); gr.addColorStop(0.22, `rgba(${rgb},0.35)`);
+  gr.addColorStop(0.5, `rgba(${rgb},0.08)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+}
 
 export class Film {
-  /* T: trace; frame: the picture (canvas/bitmap) or null; opts: {style: 'dome'|'chart', calm, world, map: {data, places, MapView}} */
   constructor(canvas, T, frame, opts = {}) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.T = T; this.frame = frame; this.o = opts;
-    this.style = opts.style || 'dome'; this.calm = !!opts.calm;
-    this.steps = stepData(T);
-    const ids = this.steps.map(s => s.id);
-    if (T.ok && !T.shot) ids.push('ask');          // no tilt: stop at "which way is down?"
-    if (!T.ok) ids.push('nomatch');
-    this.ids = ids;
-    let t = 0; this.span = ids.map(id => { const a = t; t += DUR[id]; return [a, t]; });
-    this.duration = t;
-    this._setup();
+    this.calm = !!opts.calm; this.world = opts.world || null; this.th = getLang() === 'th';
+    this._world();
+    this._facts();
+    this._plan();
   }
-  stepAt(t) { for (let i = 0; i < this.span.length; i++) if (t < this.span[i][1]) return i; return this.span.length - 1; }
-  resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); }
+  resize(w, h, dpr) {
+    this.w = w; this.h = h; this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
+    this._keys(); this._stills = null;
+    const mv = this.o.map && this.o.map.view; if (mv && mv.fixed && mv.fixed.dpr !== dpr) { mv.fixed = { ...mv.fixed, dpr }; mv.resize(); }   // the map follows the film's resolution
+    // the "n matched" label sits by the matched star lowest on screen as the catalogue locks
+    let lo = -1; if (this.ok) this._cam(34.2);
+    if (this.ok) this.pairs.forEach((q, k) => { const s = this.P(this.imgDir(q.img, this.camF)); if (s && s[0] > 60 && s[0] < this.w - 120 && s[1] < this.h - 110 && (lo < 0 || s[1] > this.P(this.imgDir(this.pairs[lo].img, this.camF))[1])) lo = k; });
+    this.pairAnchor = lo < 0 ? null : lo;
+  }
+  L(th, en) { return this.th ? th : en; }
 
-  _setup() {
-    const T = this.T, S = T.solve || {};
-    // the picture's pose in the world: from gravity and the solved axis if known
-    const sh = T.shot;
-    const upC = sh ? sh.Zcam : [0, -1, 0], aW = sh ? altaz(sh.axisAlt, sh.axisAz) : altaz(50, 180);
-    const aC = [0, 0, 1];
-    const tri = (a, u) => { const e1 = norm(a), e2 = norm(sub(u, mul(e1, dot(u, e1)))); return [e1, e2, cross(e1, e2)]; };
-    const C = tri(aC, upC), W = tri(aW, [0, 1, 0]);
-    // M: camera frame -> world
-    this.M = [0, 1, 2].map(i => [0, 1, 2].map(j => W[0][i] * C[0][j] + W[1][i] * C[1][j] + W[2][i] * C[2][j]));
-    this.axisW = aW;
-    this.cam = { f: S.f || 1000, cx: S.cx ?? (T.w - 1) / 2, cy: S.cy ?? (T.h - 1) / 2, k1: S.k1 || 0 };
-    this.camGuess = { f: S.hyp?.fGuess || this.cam.f, cx: this.cam.cx, cy: this.cam.cy, k1: 0 };
-    this.DP = 0.42;                                         // photo plane distance in front of the lens
-    this.img = T.detect.stars;                              // [x, y, flux, snr, npix]
-    // directions of the image stars (world), final and guessed lens
-    this.rayF = this.img.map(s => mxv(this.M, pixelToRay(s[0], s[1], this.cam)));
-    this.rayG = this.img.map(s => mxv(this.M, pixelToRay(s[0], s[1], this.camGuess)));
-    // catalogue: J2000 -> camera (R^T) -> world
-    this.R = S.R; this.R0 = S.hyp?.R0 || S.R;
-    if (this.R) {
-      const ax = [this.R[0][2], this.R[1][2], this.R[2][2]];
-      this.Rspin = mm(axisAngle(ax, 2.4), mm(axisAngle(cross(ax, [0, 0, 1]), 0.9), this.R0));
+  /* ---------------------------------------------------------- the world */
+  _world() {
+    const T = this.T, S = T.solve || {}, h = S.hyp || null;
+    this.tilt = !!T.shot; this.ok = !!T.ok;
+    const cx = S.cx ?? (T.w - 1) / 2, cy = S.cy ?? (T.h - 1) / 2;
+    this.camF = { f: S.f || 1000, cx, cy, k1: S.k1 || 0 };                    // the solver's final lens
+    this.camG = { f: h ? h.fGuess : this.camF.f, cx, cy, k1: 0 };              // the guess the triangle search used
+    this.camH = { f: h ? h.f : this.camF.f, cx, cy, k1: 0 };                   // the guess corrected by the triangle's scale
+    this.hyp = h;
+    // camera -> world. With a tilt: the horizon frame of the answer (up = the zenith the solver found), so the dome is the real sky.
+    if (this.tilt) {
+      const up = norm(T.shot.Zsky), N = norm(sub([0, 0, 1], mul(up, up[2]))), E = cross(N, up);
+      this.Hm = [E, up, mul(N, -1)];                                           // apparent equator & equinox of date -> world
+      this.M = mm(this.Hm, S.Rapp);
+    } else {
+      // no tilt: "down" is unknown; the picture is placed looking 50° up, its top edge up
+      const fr = (a, u) => { const e1 = norm(a), e2 = norm(sub(u, mul(e1, dot(u, e1)))); return [e1, e2, cross(e1, e2)]; };
+      const C = fr([0, 0, 1], [0, -1, 0]), W = fr([0, Math.sin(50 * D2R), -Math.cos(50 * D2R)], [0, 1, 0]);
+      this.M = [0, 1, 2].map(i => [0, 1, 2].map(j => W[0][i] * C[0][j] + W[1][i] * C[1][j] + W[2][i] * C[2][j]));
+      this.Hm = null;
     }
+    this.R = S.R || I3; this.R0 = h ? h.R0 : this.R;
+    // the catalogue comes in along the solver's own rotation I -> R0, seen over its last 40° (or less)
+    this.Rin = slerpM(I3, this.R0, Math.max(0, 1 - 40 / Math.max(1e-6, rotAngle(this.R0))));
+    this.axis = mxv(this.M, [0, 0, 1]);
+    this.picUp = mxv(this.M, [0, 1, 0]);      // seen from behind the sensor, this way is the picture's top
+    this.DP = 0.08;                            // the sensor, behind the lens
+    this.u = this.DP / this.camG.f;            // one pixel on the photo plane, in world units
+    this.img = T.detect.stars;                 // [x, y, flux, snr, npix], brightest first
+    this.NR = Math.min(60, this.img.length);
     this.pairs = S.pairs || [];
-    this.dropped = T.ok ? droppedPairs(T) : [];
     this.named = this.pairs.filter(p => T.stars[p.cat]?.proper).sort((a, b) => T.stars[a.cat].mag - T.stars[b.cat].mag).slice(0, 6);
-    // the picture, made easy to read on a small plane: stretched and shrunk once
-    if (this.frame) {
-      const sc = Math.min(1, 720 / Math.max(this.frame.width, this.frame.height));
+    this.field = (T.field || []).filter(i => T.stars[i]?.v);
+    // the star the camera dives into, and its pixels as the detector saw them
+    const P = T.patch;
+    this.patch = P || null;
+    const st = P ? [P.x, P.y] : this.img[0] ? [this.img[0][0], this.img[0][1]] : [cx, cy];
+    this.starXY = st;
+    if (P) {
+      const n = 2 * P.r + 1; this.pn = n; this.pmax = Math.max(...P.px);
+      this.hs = 7 / this.pmax;               // the brightest pixel stands 7 pixel-widths tall (height = brightness)
+    }
+    // the picture as a texture, and a sharp crop of its pixels around the star
+    if (this.frame && this.frame.width) {
+      const sc = Math.min(1, 2048 / Math.max(this.frame.width, this.frame.height));
       const c = document.createElement('canvas'); c.width = Math.round(this.frame.width * sc); c.height = Math.round(this.frame.height * sc);
-      const g = c.getContext('2d'); g.drawImage(this.frame, 0, 0, c.width, c.height);
-      // dots for the detected stars on top, so they read at any size
-      g.fillStyle = '#ffffff';
-      for (const s of this.img.slice(0, 80)) { g.globalAlpha = 0.5; g.beginPath(); g.arc(s[0] * sc, s[1] * sc, Math.max(1, 2.2 * sc * 2), 0, 7); g.fill(); }
-      g.globalAlpha = 1; this.tex = c; this.texScale = sc;
+      c.getContext('2d').drawImage(this.frame, 0, 0, c.width, c.height);
+      // halved copies (a mip chain), for when the picture is drawn small
+      this.tex = [c];
+      while (this.tex.at(-1).width > 160) { const p = this.tex.at(-1), q = document.createElement('canvas'); q.width = Math.ceil(p.width / 2); q.height = Math.ceil(p.height / 2); q.getContext('2d').drawImage(p, 0, 0, q.width, q.height); this.tex.push(q); }
+      if (this.frame.width === T.w && this.frame.height === T.h) {
+        const cr = 40, x0 = Math.round(st[0]) - cr, y0 = Math.round(st[1]) - cr, n = 2 * cr + 1;
+        const k = document.createElement('canvas'); k.width = n; k.height = n;
+        k.getContext('2d').drawImage(this.frame, x0, y0, n, n, 0, 0, n, n);
+        this.crop = { c: k, x0, y0, n };
+        if (P) { // the patch's own colours, as the picture shows them
+          const d = k.getContext('2d').getImageData(P.x0 - x0, P.y0 - y0, this.pn, this.pn).data;
+          this.prgb = Array.from({ length: this.pn * this.pn }, (_, i) => [d[4 * i], d[4 * i + 1], d[4 * i + 2]]);
+        }
+      }
     }
-    // the world coastline for the globe
-    this.world = this.o.world || null;
-    // camera keys: where the camera holds during each step
-    const back = mul(this.axisW, -1), side = norm(cross(this.axisW, [0, 1, 0]));
-    const plane = mul(this.axisW, this.DP);
-    const yawOf = v => Math.atan2(v[0], v[2]), pitchOf = v => Math.asin(clamp(v[1], -1, 1));
-    const look = (target, dir, dist, fov = 50) => ({ t: target, yaw: yawOf(dir), pitch: pitchOf(dir), dist, fov });
-    const behind = norm(add(back, [0, 0.15, 0]));
-    const sideV = norm(add(add(mul(side, 0.9), mul(back, 0.55)), [0, 0.35, 0]));
-    const high = norm(add(mul(back, 0.35), [0, 1, 0]));
-    const wide = norm(add(add(mul(side, 0.7), mul(back, 0.8)), [0, 0.55, 0]));
-    const planeH = this.DP * Math.max(T.w, T.h) / this.cam.f;
-    // the matched triangle: the camera frames it in step 4
-    const hi = S.hyp?.img || [];
-    const triC = hi.length ? norm(hi.map(i => this.rayG[i]).reduce(add)) : this.axisW;
-    const triR = hi.length ? Math.max(...hi.map(i => Math.acos(clamp(dot(this.rayG[i], triC))))) : 0.3;
-    this.keys = {
-      light: look([0, 0, 0], behind, 0.9, 62), detect: look(plane, back, planeH * 1.25, 46), rays: look(mul(this.axisW, 0.45), sideV, 2.1, 52),
-      triangles: look(mul(triC, 0.95), mul(triC, -1), clamp(triR * 3.2, 0.35, 1.4), 50), lock: look(mul(this.axisW, 0.6), wide, 2.2, 56), odds: look(mul(this.axisW, 0.85), back, 0.6, 52),
-      distort: look(plane, back, planeH * 1.25, 46), gravity: look([0, 0.2, 0], norm(add(mul(side, 1), [0, 0.25, 0])), 2.6, 58), ask: look([0, 0.2, 0], norm(add(mul(side, 1), [0, 0.25, 0])), 2.6, 58),
-      refract: look([0, 0.35, 0], norm(add(mul(side, 0.8), mul(back, 0.6))), 2.4, 58), earth: look([0, 0, 0], high, 5, 58), land: look([0, 0, 0], high, 5, 58), shots: look([0, 0, 0], high, 5, 58),
-      nomatch: look(plane, back, planeH * 1.25, 46),
-    };
-    // style B, "chart": steps 3-5 seen face-on, the sky as a flat chart in front of the lens
-    if (this.style === 'chart') {
-      const face = mul(this.axisW, -1);
-      this.keys.rays = look(mul(this.axisW, 0.7), norm(add(face, mul(side, 0.12))), 1.25, 70);
-      this.keys.triangles = look(mul(triC, 1 / Math.max(0.3, dot(triC, this.axisW))), face, clamp(triR * 3.4, 0.35, 1.4), 50);
-      this.keys.lock = look(mul(this.axisW, 1), face, 1.5, 70);
+    // triangles: image corners, the matched catalogue triangle, the ones it was compared with
+    if (h) {
+      this.triImg = h.img; this.triCat = h.cat.map(i => T.stars[i]?.v);
+      this.cC = norm(h.img.map(i => pixelToRay(this.img[i][0], this.img[i][1], this.camG)).reduce(add));
+      const seen = new Set([h.img.join()]);
+      this.tried = (S.tested || []).map(q => q.img).filter(q => { const k = q.join(); if (seen.has(k) || q.some(i => !this.img[i])) return false; seen.add(k); return true; }).slice(0, 3);
     }
+    this.glowW = glow('236,238,240'); this.glowA = glow('255,176,32');
+    // the Earth turns to the moment of the shot: Greenwich apparent sidereal time
+    this.gast = T.time ? T.time.gastDeg : 0;
   }
 
-  /* ---------------------------------------------------------- camera */
-  _camAt(i, p) {
-    const k1 = this.keys[this.ids[i]], k0 = i ? this.keys[this.ids[i - 1]] : { ...k1, dist: k1.dist * 1.5, yaw: k1.yaw - 0.3 };
-    const w = this.calm ? E.io3(seg(p, 0, 0.3)) : E.whip(seg(p, 0, 0.26));
-    let dy = k1.yaw - k0.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const drift = this.calm ? 0 : (p - 0.26) * 0.06;
-    return { t: lerp3(k0.t, k1.t, w), yaw: k0.yaw + dy * w + drift, pitch: lerp(k0.pitch, k1.pitch, w), dist: Math.exp(lerp(Math.log(k0.dist), Math.log(k1.dist), w)) * (1 - drift * 0.4), fov: lerp(k0.fov, k1.fov, w) };
+  /* where things are */
+  planePt(x, y, f = this.camG.f) { return mul(mxv(this.M, [x - this.camG.cx, y - this.camG.cy, f]), -this.DP / this.camG.f); }
+  imgDir(j, cam) { const s = this.img[j]; return mxv(this.M, pixelToRay(s[0], s[1], cam)); }
+  catDir(v, X) { return mxv(this.M, mtv(X, v)); }                         // a catalogue direction with the camera->sky rotation X
+  /* a catalogue star under the triangle's rotation R0, seen through the lens `cam` (the scale step) */
+  catThrough(v, cam) { const p = rayToPixel(mtv(this.R0, v), this.camH); return p ? mxv(this.M, pixelToRay(p[0], p[1], cam)) : this.catDir(v, this.R0); }
+  earthPt(lat, lon, theta, r = RE) {
+    const p = lat * D2R, l = (lon + theta) * D2R, c = [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+    return add([0, -RE, 0], mul(mxv(this.Hm, c), r));
   }
-  _view(c) {
-    const dir = [Math.cos(c.pitch) * Math.sin(c.yaw), Math.sin(c.pitch), Math.cos(c.pitch) * Math.cos(c.yaw)];
-    const eye = add(c.t, mul(dir, c.dist)), fwd = norm(sub(c.t, eye));
-    let right = cross(fwd, [0, 1, 0]); if (Math.hypot(...right) < 1e-6) right = [1, 0, 0]; right = norm(right);
-    const up = cross(right, fwd), F = (this.h / 2) / Math.tan(c.fov * D2R / 2);
-    this.V = { eye, fwd, right, up, F };
+
+  /* ---------------------------------------------------------- the numbers it shows */
+  _facts() {
+    const T = this.T, S = T.solve || {}, P = T.patch, h = this.hyp, F = {};
+    F.w = T.w; F.h = T.h;
+    if (P) { F.peak = P.px[(this.pn * this.pn) >> 1]; F.bg = P.bg; F.sg = P.sg; F.thr = P.thr; F.k = P.k; F.x = P.x; F.y = P.y; F.win = 2 * P.rad + 1; }
+    else if (this.img[0]) { F.x = this.img[0][0]; F.y = this.img[0][1]; }
+    F.nDet = T.detect.n;
+    if (h) { F.fGuess = h.fGuess; F.turn = rotAngle(h.R0); F.scale = h.scale; this.decoys = this._decoys(); F.decoyScale = this.decoys.map(d => d.sc); }
+    if (T.ok) F.nPairs = this.pairs.length;
+    if (T.zenith) { F.ra = T.zenith.ra; F.dec = T.zenith.dec; F.lat = T.zenith.latG; F.lon = T.zenith.lonG; F.gast = T.time.gastDeg; F.utc = new Date(T.time.utcMs).toISOString().slice(11, 19); }
+    if (T.session?.final) { F.sigmaKm = T.session.final.sigmaKm; F.nShots = T.session.shots.length; F.aLat = T.session.final.lat; F.aLon = T.session.final.lon; }
+    this.facts = F;
+    const L = (a, b) => this.L(a, b), f = (v, d) => v.toFixed(d), ns = (v, p, n) => `${f(Math.abs(v), 4)}° ${v >= 0 ? p : n}`;
+    const km = s => (s < 10 ? f(s, 2) : f(s, 0));
+    this.txt = {
+      photo: L(`ภาพของคุณ ${F.w} × ${F.h} px`, `Your photo ${F.w} × ${F.h} px`),
+      peak: P && L(`ยอด ${f(F.peak, 2)}`, `Peak ${f(F.peak, 2)}`),
+      bg: P && L(`พื้นหลัง ${f(F.bg, 2)} · σ ${f(F.sg, 2)}`, `Background ${f(F.bg, 2)} · σ ${f(F.sg, 2)}`),
+      thr: P && L(`เกณฑ์ ${f(F.thr, 2)} (${F.k}σ)`, `Threshold ${f(F.thr, 2)} (${F.k}σ)`),
+      win: P && L(`หน้าต่าง ${F.win} × ${F.win} px`, `${F.win} × ${F.win} px window`),
+      xy: F.x != null && `x ${f(F.x, 3)} · y ${f(F.y, 3)}`,
+      nDet: L(`พบ ${F.nDet} จุด`, `${F.nDet} found`),
+      lens: h && L(`เลนส์ · เดา f ${f(F.fGuess, 0)} px`, `Lens · guess f ${f(F.fGuess, 0)} px`),
+      turn: h && L(`หมุน ${f(F.turn, 1)}° · ขนาด ×${f(F.scale, 3)}`, `Turn ${f(F.turn, 1)}° · size ×${f(F.scale, 3)}`),
+      locked: L('ล็อกแล้ว', 'Locked'),
+      pairs: F.nPairs != null && L(`จับคู่ได้ ${F.nPairs} ดวง`, `${F.nPairs} stars matched`),
+      earth: L('โลก · ไม่ตามสัดส่วน', 'Earth · not to scale'),
+      gravity: L('แรงโน้มถ่วง', 'Gravity'),
+      zenith: F.ra != null && L(`จุดเหนือศีรษะ · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`, `Straight overhead · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`),
+      spin: F.gast != null && L(`เวลาถ่าย ${F.utc} UTC · โลกหมุน ${f(F.gast, 2)}°`, `Shot at ${F.utc} UTC · Earth turned ${f(F.gast, 2)}°`),
+      here: F.lat != null && `${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')}`,
+      circle: F.sigmaKm != null && L(`±${km(F.sigmaKm)} กม. · ${F.nShots} ภาพ`, `±${km(F.sigmaKm)} km · ${F.nShots} shots`),
+      ask: L('ทางไหนคือข้างล่าง?', 'Which way is down?'),
+      askSub: L('รูปนี้ไม่ได้บันทึกความเอียงของเครื่อง', 'This photo has no record of the tilt'),
+      nomatch: L('ยังจับคู่ดาวไม่ได้', 'No match yet'),
+    };
+  }
+
+  /* ---------------------------------------------------------- the parts */
+  _plan() {
+    const parts = [['push', 0, 4.5], ['terrain', 4.5, 11], ['centre', 11, 14], ['detect', 14, 18]];
+    if (!this.ok) parts.push(['nomatch', 18, 21.5]);
+    else {
+      parts.push(['rays', 18, 22.5], ['match', 22.5, 34.4]);
+      if (this.tilt) parts.push(['earth', 34.4, 38.2], ['land', 38.2, 48.6]);
+      else parts.push(['ask', 34.4, 40.5]);
+    }
+    this.parts = parts.map(([id, a, b]) => ({ id, a, b }));
+    this.duration = parts.at(-1)[2];
+  }
+
+  /* ---------------------------------------------------------- the camera path
+     Two sets of keys: where the camera looks from (orientation) and what it
+     looks at, how far and how wide (position). Each runs through a monotone
+     cubic, so the speed never jumps. Zooms pivot about a point (the star), so
+     that point drifts smoothly across the frame and never leaves it. */
+  _keys() {
+    const T = this.T, a = this.axis, pu = this.picUp, Y = [0, 1, 0], u = this.u;
+    let sd = cross(a, Y); sd = len(sd) < 0.15 ? [1, 0, 0] : norm(sd);
+    this.side = sd;
+    const Pc = this.planePt(this.camG.cx, this.camG.cy), sp = this.planePt(this.starXY[0], this.starXY[1]), hv = mul(a, -1);
+    const aspect = this.w / this.h, fill = (half, fov) => half / Math.tan(fov / 2 * D2R);
+    // the whole picture in view, with a margin
+    const d0 = Math.max(fill(T.h / 2 * u, 40), fill(T.w / 2 * u / aspect, 40)) * 1.12;
+    const O = [], Q = [];
+    const ori = (t, back, up) => O.push({ t, back: norm(back), up });
+    const pos = (t, tg, dist, fov) => Q.push({ t, tg, dist, fov });
+    const zoom = (t0, t1, A, B, anchor, n = 7) => {         // A, B: {tg, dist, fov}; anchor stays steady on screen
+      const o0 = mul(sub(anchor, A.tg), 1 / A.dist), o1 = mul(sub(anchor, B.tg), 1 / B.dist);
+      for (let k = 1; k <= n; k++) {
+        const s = ss(k / n), d = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), s));
+        pos(lerp(t0, t1, k / n), sub(anchor, mul(lerp3(o0, o1, s), d)), d, lerp(A.fov, B.fov, s));
+      }
+    };
+    const wl = this.patch ? (this.patch.thr * this.hs) * u : 0;    // the water's height
+    const cen = add(this.planePt(this.facts.x, this.facts.y), mul(hv, wl));
+    const ob = (x, y, z) => add(add(mul(a, -x), mul(pu, -y)), mul(sd, z));
+    // 1. the whole picture, then into one star
+    ori(0, mul(a, -1), pu); ori(4.2, mul(a, -1), pu);
+    pos(0, Pc, d0, 40);
+    zoom(0.4, 4.4, { tg: Pc, dist: d0, fov: 40 }, { tg: sp, dist: 30 * u, fov: 40 }, sp);
+    // 2. the pixels rise; the camera tilts to look across them and slowly turns
+    ori(7.4, ob(0.62, 0.72, 0.28), hv); ori(10.6, ob(0.6, 0.62, -0.5), hv);
+    pos(7.4, add(sp, mul(hv, 2.2 * u)), 38 * u, 42); pos(10.6, add(sp, mul(hv, 1.6 * u)), 35 * u, 42);
+    // 3. the centre: a little higher, to see the dot slide
+    ori(13.2, ob(0.82, 0.42, -0.4), hv); pos(13.2, cen, 25 * u, 42);
+    // 4. back out to the whole picture
+    ori(17.4, ob(0.97, 0.12, -0.2), pu);
+    zoom(13.4, 17.6, { tg: cen, dist: 25 * u, fov: 42 }, { tg: Pc, dist: d0 * 1.05, fov: 42 }, cen);
+    if (!this.ok) { ori(21.5, ob(0.97, 0.12, -0.2), pu); pos(21.5, Pc, d0 * 1.12, 42); return this._path(O, Q); }
+    // 5. round to the side: the sensor behind the lens, rays out to the sky
+    ori(20.6, add(add(mul(sd, 0.85), mul(Y, 0.22)), mul(a, -0.38)), Y);
+    pos(20.6, mul(a, -0.03), 0.36, 50);
+    ori(23.0, add(add(mul(sd, 0.82), mul(Y, 0.3)), mul(a, -0.2)), Y);
+    pos(23.0, mul(a, 0.42), 1.05, 56);
+    // 6. through the lens to the triangle on the dome
+    const h = this.hyp, c = h ? norm(h.img.map(i => this.imgDir(i, this.camG)).reduce(add)) : a;
+    const span = h ? Math.max(...h.img.map(i => Math.acos(clamp(dot(this.imgDir(i, this.camG), c))))) / D2R : 15;
+    const tf = clamp(span * 3.6, 24, 60);
+    this.triC = c;
+    let cs = cross(c, Y); cs = len(cs) < 0.15 ? sd : norm(cs);
+    ori(27.4, add(mul(c, -1), add(mul(cs, 0.06), [0, 0.04, 0])), Y);
+    pos(27.4, mul(c, 0.97), 0.95, tf);     // looking out from the lens
+    ori(30.8, add(mul(c, -1), add(mul(cs, -0.04), [0, 0.03, 0])), Y);
+    pos(30.8, mul(c, 0.97), 0.9, tf);
+    ori(33.8, add(mul(c, -1), add(mul(cs, 0.2), [0, 0.1, 0])), Y);
+    pos(33.8, mul(c, 0.9), 1.25, Math.min(66, tf * 1.5));
+    if (!this.tilt) {
+      ori(37.6, add(mul(sd, 0.9), add(mul(a, -0.4), [0, 0.3, 0])), Y); pos(37.6, [0, 0, 0], 1.1, 50);
+      ori(40.5, add(mul(sd, 0.85), add(mul(a, -0.45), [0, 0.32, 0])), Y); pos(40.5, [0, 0, 0], 1.0, 50);
+      return this._path(O, Q);
+    }
+    // 7. out, until the dome surrounds the Earth (seen from the north, above the horizon)
+    const altaz = (alt, az) => [Math.sin(az * D2R) * Math.cos(alt * D2R), Math.sin(alt * D2R), -Math.cos(az * D2R) * Math.cos(alt * D2R)];
+    ori(36.6, altaz(24, 40), Y); pos(36.6, [0, -0.1, 0], 2.5, 48);
+    ori(38.8, altaz(32, 28), Y); pos(38.8, [0, 0.1, 0], 3.5, 46);
+    // 8. the Earth turns to the time of the shot; then down into the map
+    ori(42.2, altaz(50, 14), Y); pos(42.2, [0, -0.12, 0], 2.2, 46);
+    const F = this.facts, ans = this.earthPt(F.aLat, F.aLon, this.gast), N = [0, 0, -1];
+    const upA = norm(sub(ans, [0, -RE, 0]));
+    const kmw = EARTH_KM / RE, fov = 40, half = F.sigmaKm * 3.2 / kmw;          // the final view: about 6.4 σ from top to bottom
+    ori(45.0, add(upA, mul(N, 0.1)), N); pos(44.8, ans, 0.2, fov);
+    ori(47.8, upA, N);
+    zoom(44.8, 47.8, { tg: ans, dist: 0.2, fov }, { tg: ans, dist: fill(half, fov), fov }, ans, 5);
+    pos(48.6, ans, fill(half, fov) * 0.97, fov);
+    this._path(O, Q);
+  }
+  _path(O, Q) {
+    const qs = O.map(k => {
+      const f = mul(k.back, -1), r = norm(cross(f, k.up)), up = cross(r, f);
+      return quat([[r[0], up[0], k.back[0]], [r[1], up[1], k.back[1]], [r[2], up[2], k.back[2]]]);
+    });
+    for (let i = 1; i < qs.length; i++) if (qs[i].reduce((s, x, j) => s + x * qs[i - 1][j], 0) < 0) qs[i] = qs[i].map(x => -x);
+    const to = O.map(k => k.t), tq = Q.map(k => k.t);
+    this.cq = [0, 1, 2, 3].map(j => curve(to, qs.map(q => q[j])));
+    this.ct = [0, 1, 2].map(j => curve(tq, Q.map(k => k.tg[j])));
+    this.cd = curve(tq, Q.map(k => Math.log(k.dist)));
+    this.cf = curve(tq, Q.map(k => k.fov));
+    this.K = { O, Q };
+  }
+  _cam(t) {
+    const q = this.cq.map(c => c(t)), l = Math.hypot(...q), m = qmat(q.map(x => x / l));
+    const right = [m[0][0], m[1][0], m[2][0]], up = [m[0][1], m[1][1], m[2][1]], back = [m[0][2], m[1][2], m[2][2]];
+    const tg = this.ct.map(c => c(t)), dist = Math.exp(this.cd(t)), fov = this.cf(t);
+    this.V = { eye: add(tg, mul(back, dist)), fwd: mul(back, -1), right, up, F: (this.h / 2) / Math.tan(fov / 2 * D2R), dist, tg, fov, near: dist * 0.02 };
   }
   P(p) {
     const V = this.V, d = sub(p, V.eye), z = dot(d, V.fwd);
-    if (z < 0.02) return null;
+    if (z < V.near) return null;
     const s = V.F / z;
-    return [this.w / 2 + dot(d, V.right) * s + this.shx, this.h / 2 - dot(d, V.up) * s + this.shy, z, s];
+    return [this.w / 2 + dot(d, V.right) * s, this.h / 2 - dot(d, V.up) * s, z, s];
   }
 
-  /* ---------------------------------------------------------- the frame at time t */
+  /* ---------------------------------------------------------- drawing kit */
+  line(a, b, col, w = 1, al = 1) {
+    const V = this.V, za = dot(sub(a, V.eye), V.fwd), zb = dot(sub(b, V.eye), V.fwd);
+    if (za < V.near && zb < V.near) return;
+    if (za < V.near) a = lerp3(a, b, (V.near - za) / (zb - za)); else if (zb < V.near) b = lerp3(b, a, (V.near - zb) / (za - zb));
+    const A = this.P(a), B = this.P(b); if (!A || !B || al <= 0) return;
+    const g = this.g; g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); g.globalAlpha = 1;
+  }
+  path(pts, col, w = 1, al = 1, close = false) {
+    if (al <= 0) return;
+    const g = this.g; g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let on = false, first = null;
+    for (const q of pts) { const s = this.P(q); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else { g.moveTo(s[0], s[1]); if (!first) first = s; } on = true; }
+    if (close && first && on) g.lineTo(first[0], first[1]);
+    g.stroke(); g.globalAlpha = 1;
+  }
+  arc(a, b, n = 14) { return Array.from({ length: n + 1 }, (_, k) => norm(lerp3(a, b, k / n))); }
+  /* a star: a soft glow, softer and wider away from the focus (a gentle depth of field) */
+  star(p, size, al, acc = false) {
+    const s = this.P(p); if (!s || al <= 0) return null;
+    const blur = Math.min(1.5, Math.abs(s[2] - this.V.dist) / this.V.dist), r = size * (1 + blur * 0.9) * 3.2;
+    const g = this.g; g.globalAlpha = clamp(al / (1 + blur * 1.4)); g.drawImage(acc ? this.glowA : this.glowW, s[0] - r, s[1] - r, 2 * r, 2 * r); g.globalAlpha = 1;
+    return s;
+  }
+  ring(p, r, col, al, w = 1.4) { const s = this.P(p); if (!s || al <= 0) return null; const g = this.g; g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.stroke(); g.globalAlpha = 1; return s; }
+  /* a small label beside what it names, with a short leader. Labels are placed
+     in the order they are asked for: a later one takes another side, or waits,
+     rather than cover an earlier one. One whose anchor is off screen is not shown. */
+  label(p, text, al, o = {}) {
+    if (!text || al <= 0.01) return;
+    const s = Array.isArray(p) && p.length === 2 ? p : this.P(p); if (!s) return;
+    this.labels.push({ s, text, al, col: o.col || INK, dx: o.dx ?? 14, dy: o.dy ?? -14, size: o.size || 12 });
+  }
+  _labels() {
+    const g = this.g, top = 64 + (this.o.top || 0), bot = this.h - 40, boxes = [];
+    for (const L of this.labels) {
+      const [sx, sy] = L.s;
+      const al = L.al * clamp(Math.min(sx, this.w - sx, sy - top + 24, bot + 24 - sy) / 28);
+      if (al <= 0.01) continue;
+      g.font = `500 ${L.size}px Anuphan, system-ui, sans-serif`; g.textBaseline = 'middle';
+      const w = g.measureText(L.text).width, hh = L.size + 10;
+      let pick = null;
+      for (const [dx, dy] of [[L.dx, L.dy], [-L.dx, L.dy], [L.dx, -L.dy], [-L.dx, -L.dy], [L.dx, L.dy * 2.2 || 22], [-L.dx, -(L.dy * 2.2 || 22)]]) {
+        const x = clamp(dx < 0 ? sx + dx - w : sx + dx, 10, this.w - 10 - w), y = sy + dy;
+        if (y < top || y > bot) continue;
+        const box = [x - 4, y - hh / 2, x + w + 4, y + hh / 2];
+        if (boxes.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+        pick = { x, y, dx, dy, box }; break;
+      }
+      if (!pick) continue;
+      boxes.push(pick.box); this.drawn.push(L.text);
+      const { x, y, dx, dy } = pick;
+      g.globalAlpha = al * 0.55; g.strokeStyle = L.col; g.lineWidth = 1; g.beginPath();
+      g.moveTo(sx + Math.sign(dx) * 3, sy + Math.sign(dy) * 3); g.lineTo(dx < 0 ? x + w + 2 : x - 2, y); g.stroke();
+      g.globalAlpha = al; g.lineJoin = 'round'; g.strokeStyle = BG; g.lineWidth = 4; g.strokeText(L.text, x, y);
+      g.fillStyle = L.col; g.fillText(L.text, x, y);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /* ---------------------------------------------------------- one frame */
   seek(t) {
-    t = clamp(t, 0, this.duration - 1e-6);
-    const i = this.stepAt(t), [a, b] = this.span[i], p = (t - a) / (b - a);
-    this.t = t; this.i = i; this.p = p;
-    const g = this.g; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = BG; g.fillRect(0, 0, this.w, this.h);
-    // impacts: a short shake, never a flash
-    this.shx = 0; this.shy = 0;
-    const imp = this._impact(this.ids[i]);
-    if (imp != null && !this.calm) { const dt = (p - imp) * (b - a); if (dt > 0 && dt < 0.35) { const k = Math.exp(-dt / 0.07) * 7; this.shx = k * Math.sin(dt * 90); this.shy = k * Math.cos(dt * 70); } }
-    this._view(this._camAt(i, p));
-    this['s_' + this.ids[i]](g, p, this.steps[i] || {});
-    if (!this.bare) this._overlay(g, i, p);
+    t = clamp(t, 0, this.duration); this.t = t;
+    if (this.calm) return this._still(t);
+    this._frame(t, this.g);
   }
-  _impact(id) { return { triangles: 0.62, lock: 0.58, land: 0.42, odds: 0.78 }[id] ?? null; }
-
-  /* ---------------------------------------------------------- pieces */
-  dome(g, alpha, grid = false) {
-    if (alpha <= 0) return;
-    g.save(); g.globalAlpha = alpha; g.strokeStyle = LINE; g.lineWidth = 1;
-    // horizon and altitude rings, a few meridians (the alt-az grid)
-    for (const alt of grid ? [0, 30, 60] : [0]) this.ring(g, a => altaz(alt, a), 72, alt === 0 ? '#3a3f46' : LINE);
-    for (let az = 0; az < 360; az += grid ? 30 : 90) this.path(g, Array.from({ length: 19 }, (_, k) => altaz(k * 5, az)), LINE);
-    if (this.style === 'chart') this._chartFrame(g);
-    g.restore();
-  }
-  _chartFrame(g) {
-    // the flat chart: a plane at distance 1 along the picture's axis
-    const a = this.axisW, u = norm(sub([0, 1, 0], mul(a, a[1]))), r = cross(a, u), s = 0.9;
-    const c = [add(add(a, mul(r, -s)), mul(u, -s)), add(add(a, mul(r, s)), mul(u, -s)), add(add(a, mul(r, s)), mul(u, s)), add(add(a, mul(r, -s)), mul(u, s))];
-    this.path(g, [...c, c[0]], '#3a3f46');
-    for (let k = 1; k < 6; k++) { const f = -s + 2 * s * k / 6; this.path(g, [add(add(a, mul(r, f)), mul(u, -s)), add(add(a, mul(r, f)), mul(u, s))], LINE); this.path(g, [add(add(a, mul(r, -s)), mul(u, f)), add(add(a, mul(r, s)), mul(u, f))], LINE); }
-  }
-  /* where a world direction lands on the sky surface of this style */
-  sky(d) {
-    if (this.style === 'chart') { const c = dot(d, this.axisW); return c > 0.2 ? mul(d, 1 / c) : mul(d, 5); }
-    return d;
-  }
-  ring(g, fn, n, col) { this.path(g, Array.from({ length: n + 1 }, (_, k) => fn(k * 360 / n)), col); }
-  path(g, pts, col, w = 1) {
-    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let on = false;
-    for (const q of pts) { const s = this.P(q); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); on = true; }
-    g.stroke();
-  }
-  line(g, a, b, col, w = 1, alpha = 1) { const A = this.P(a), B = this.P(b); if (!A || !B) return; g.globalAlpha = alpha; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); g.globalAlpha = 1; }
-  dot(g, p, r, col, alpha = 1, ring = false) { const s = this.P(p); if (!s) return null; g.globalAlpha = alpha; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); if (ring) { g.strokeStyle = col; g.lineWidth = 1.5; g.stroke(); } else { g.fillStyle = col; g.fill(); } g.globalAlpha = 1; return s; }
-  label(g, s, text, col = INK, size = 12, dx = 8, dy = 0) {
-    if (!s) return; g.font = `500 ${size}px Anuphan, system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.strokeStyle = BG; g.lineWidth = 4; g.strokeText(text, s[0] + dx, s[1] + dy); g.fillStyle = col; g.fillText(text, s[0] + dx, s[1] + dy);
-  }
-  planePt(x, y, cam = this.cam, dp = this.DP) { return mxv(this.M, mul([(x - cam.cx) / cam.f, (y - cam.cy) / cam.f, 1], dp)); }
-  /* the picture on its plane in 3D: an 8 x 8 grid of affine triangles */
-  photo(g, alpha, cam = this.cam, warp = null) {
-    if (alpha <= 0) return;
-    const T = this.T, n = 8, pts = [];
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-      let x = T.w * i / n, y = T.h * j / n;
-      if (warp) [x, y] = warp(x, y);
-      pts.push(this.P(this.planePt(x, y, cam)));
-    }
-    g.save(); g.globalAlpha = alpha;
-    const edge = () => { g.strokeStyle = '#5a6068'; g.lineWidth = 1; g.beginPath(); [[0, 0], [n, 0], [n, n], [0, n], [0, 0]].forEach(([i, j], k) => { const q = pts[j * (n + 1) + i]; if (q) k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.stroke(); };
-    if (!this.tex) {
-      // no picture kept (saved without one): the frame outline and the stars
-      g.strokeStyle = '#3a3f46'; g.lineWidth = 1; g.beginPath();
-      [[0, 0], [n, 0], [n, n], [0, n], [0, 0]].forEach(([i, j], k) => { const s = pts[j * (n + 1) + i]; if (s) k ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); }); g.stroke();
-      g.fillStyle = '#0d0f12'; g.fill();
-    } else {
-      const tw = this.tex.width / n, th = this.tex.height / n;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const a = pts[j * (n + 1) + i], b = pts[j * (n + 1) + i + 1], c = pts[(j + 1) * (n + 1) + i], d = pts[(j + 1) * (n + 1) + i + 1];
-        if (!a || !b || !c || !d) continue;
-        tex(g, this.tex, [i * tw, j * th], [(i + 1) * tw, j * th], [i * tw, (j + 1) * th], a, b, c);
-        tex(g, this.tex, [(i + 1) * tw, j * th], [(i + 1) * tw, (j + 1) * th], [i * tw, (j + 1) * th], b, d, c);
-      }
-    }
-    edge();
-    g.restore();
-  }
-  catDir(i, R = this.R) { const v = this.T.stars[i]?.v; return v ? mxv(this.M, mtv(R, v)) : null; }
-
-  /* ---------------------------------------------------------- 1. starlight */
-  s_light(g, p) {
-    this.dome(g, 0.6);
-    const fall = E.out3(seg(p, 0.15, 0.8));
-    this.photo(g, E.out3(seg(p, 0.45, 0.9)));
-    const list = this.pairs.slice(0, 40);
-    for (const q of list) {
-      const d = this.rayF[q.img]; if (!d) continue;
-      const top = this.sky(d), land = this.planePt(this.img[q.img][0], this.img[q.img][1]);
-      this.dot(g, top, 1.8, INK, 0.9);
-      const head = lerp3(top, land, fall);
-      this.line(g, top, head, ACC, 1, 0.35 * (1 - seg(p, 0.85, 1)));
-      if (fall > 0.98) this.dot(g, land, 1.6, ACC, 0.9);
-    }
-    this.dot(g, [0, 0, 0], 3, INK, 0.8);
-  }
-
-  /* ---------------------------------------------------------- 2. find the stars */
-  s_detect(g, p) {
-    const T = this.T, D = T.detect;
-    this.photo(g, 1 - 0.75 * E.out3(seg(p, 0.3, 0.6)));
-    // the sky's glow, measured in 32 px blocks, drops away
-    const drop = E.in3(seg(p, 0.15, 0.55));
-    if (drop < 1) {
-      const step = Math.max(1, Math.round(D.gx / 12));
-      for (let j = 0; j < D.gy; j += step) for (let i = 0; i < D.gx; i += step) {
-        const v = D.bg[j * D.gx + i], x = (i + 0.5) * D.cell, y = (j + 0.5) * D.cell;
-        const s = this.P(this.planePt(x, y + drop * T.h * (0.3 + 0.5 * ((i * 7 + j * 3) % 5) / 5)));
-        if (!s) continue;
-        const L = clamp(v / (D.bgMed * 2 || 1)), sz = s[3] * D.cell * step * this.DP / this.cam.f;
-        g.globalAlpha = 0.55 * (1 - drop); g.fillStyle = `rgb(${40 + 80 * L},${44 + 80 * L},${52 + 80 * L})`; g.fillRect(s[0] - sz / 2, s[1] - sz / 2, sz * 0.92, sz * 0.92);
-      }
-      g.globalAlpha = 1;
-    }
-    // each star snaps to its exact centre
-    const k = E.out3(seg(p, 0.45, 0.8));
-    for (const s of this.img.slice(0, 120)) {
-      const q = this.P(this.planePt(s[0], s[1])); if (!q) continue;
-      g.strokeStyle = ACC; g.globalAlpha = k * 0.9; g.lineWidth = 1;
-      const r = 3 + 6 * (1 - k);
-      g.beginPath(); g.moveTo(q[0] - r - 3, q[1]); g.lineTo(q[0] - r + 1, q[1]); g.moveTo(q[0] + r - 1, q[1]); g.lineTo(q[0] + r + 3, q[1]); g.moveTo(q[0], q[1] - r - 3); g.lineTo(q[0], q[1] - r + 1); g.moveTo(q[0], q[1] + r - 1); g.lineTo(q[0], q[1] + r + 3); g.stroke();
-    }
-    g.globalAlpha = 1;
-    // close-up of the brightest star: its 7 x 7 window and the weighted centre
-    const b = brightest(T); if (!b) return;
-    const zin = E.out3(seg(p, 0.55, 0.75));
-    if (zin > 0) this._centroidInset(g, b, zin);
-  }
-  _centroidInset(g, b, a) {
-    const box = Math.min(this.w * 0.42, 170), x0 = this.w - box - 16, y0 = this.h * 0.56 - box / 2;
-    g.save(); g.globalAlpha = a; g.fillStyle = '#0d0f12'; g.fillRect(x0, y0, box, box); g.strokeStyle = '#3a3f46'; g.strokeRect(x0 + 0.5, y0 + 0.5, box, box);
-    const cx = Math.round(b[0]), cy = Math.round(b[1]), c = box / 7;
-    let px = null;
-    if (this.frame && this.frame.getContext) { try { px = this.frame.getContext('2d').getImageData(cx - 3, cy - 3, 7, 7).data; } catch (e) { px = null; } }
-    for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) {
-      let v = 0.15;
-      if (px) { const k = 4 * (j * 7 + i); v = (0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]) / 255; }
-      const L = Math.round(255 * Math.sqrt(clamp(v)));
-      g.fillStyle = `rgb(${L},${L},${L})`; g.fillRect(x0 + i * c + 1, y0 + j * c + 1, c - 2, c - 2);
-    }
-    // the centre found by the detector (sub-pixel)
-    const fx = x0 + (b[0] - cx + 3.5) * c, fy = y0 + (b[1] - cy + 3.5) * c;
-    g.strokeStyle = ACC; g.lineWidth = 2; g.beginPath(); g.moveTo(fx - 12, fy); g.lineTo(fx + 12, fy); g.moveTo(fx, fy - 12); g.lineTo(fx, fy + 12); g.stroke();
-    g.font = '500 11px "Plex Mono", monospace'; g.fillStyle = INK; g.textBaseline = 'top';
-    g.fillText(`${b[0].toFixed(3)}, ${b[1].toFixed(3)}`, x0, y0 + box + 6);
-    g.fillStyle = DIM; g.fillText(px ? '7 × 7 px' : '7 × 7 px (no picture saved)', x0, y0 + box + 22);
-    g.restore();
-  }
-
-  /* ---------------------------------------------------------- 3. rays back to the sky (guessed lens) */
-  s_rays(g, p) {
-    this.dome(g, E.out3(seg(p, 0, 0.4)) * 0.9);
-    this.photo(g, 0.85, this.camGuess);
-    const k = E.out3(seg(p, 0.25, 0.85)), n = Math.min(60, this.img.length);
-    for (let j = 0; j < n; j++) {
-      const s = this.img[j], from = this.planePt(s[0], s[1], this.camGuess), d = this.rayG[j];
-      const kj = clamp((k * n - j * 0.5) / 6);
-      if (kj <= 0) continue;
-      const to = lerp3(from, this.sky(d), kj);
-      this.line(g, [0, 0, 0], from, INK, 0.6, 0.18);
-      this.line(g, from, to, ACC, 1, 0.55);
-      if (kj >= 1) this.dot(g, this.sky(d), 2, ACC, 0.95);
-    }
-    this.dot(g, [0, 0, 0], 3, INK);
-  }
-
-  /* ---------------------------------------------------------- 4. triangles */
-  s_triangles(g, p) {
-    const T = this.T, h = T.solve.hyp; if (!h) return;
-    this.dome(g, 0.5);
-    for (let j = 0; j < Math.min(60, this.img.length); j++) this.dot(g, this.sky(this.rayG[j]), 1.6, ACC, 0.5);
-    // the picture's triangle
-    const A = h.img.map(i => this.sky(this.rayG[i]));
-    const sA = A.map(q => this.P(q));
-    if (sA.every(Boolean)) {
-      g.globalAlpha = E.out3(seg(p, 0.02, 0.18)); g.strokeStyle = ACC; g.lineWidth = 2; g.beginPath(); sA.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.stroke(); g.globalAlpha = 1;
-    }
-    if (!sA.every(Boolean)) return;
-    const cx = (sA[0][0] + sA[1][0] + sA[2][0]) / 3, cy = (sA[0][1] + sA[1][1] + sA[2][1]) / 3;
-    const size = Math.max(...sA.map(s => Math.hypot(s[0] - cx, s[1] - cy)));
-    // catalogue triangles the search compared it with fly past (real entries from the index)
-    const box = (h.box || []).filter(b => b.cat.join() !== h.cat.join()).slice(0, 10);
-    const fly = seg(p, 0.15, 0.58);
-    box.forEach((b, k) => {
-      const tt = fly * (box.length + 3) - k; if (tt < 0 || tt > 3) return;
-      const xs = this._shape2d(b.cat); if (!xs) return;
-      const x = this.w * (1.2 - 0.5 * tt), y = cy + Math.sin(k * 2.1) * size * 0.8, sc = size * 0.9;
-      g.globalAlpha = 0.65; g.strokeStyle = b.hand ? INK : DIM; g.lineWidth = 1.2; g.beginPath();
-      xs.forEach((q, i) => (i ? g.lineTo(x + q[0] * sc, y + q[1] * sc) : g.moveTo(x + q[0] * sc, y + q[1] * sc))); g.closePath(); g.stroke();
-      g.font = '400 10px "Plex Mono", monospace'; g.fillStyle = DIM; g.fillText(`${b.k[0].toFixed(3)} · ${b.k[1].toFixed(3)}`, x - sc * 0.4, y + sc * 1.25);
-    });
-    g.globalAlpha = 1;
-    // the one that matched slams in
-    const sl = seg(p, 0.5, 0.62), hold = p >= 0.62;
-    const xs = this._shape2d(h.cat);
-    if (xs && sl > 0) {
-      const t = E.in3(sl), sc = size * lerp(3.2, 1, t);
-      // align its 2D shape on the picture triangle by its first vertex direction
-      const fit = this._fit2d(xs, sA);
-      g.strokeStyle = INK; g.lineWidth = hold ? 2.4 : 1.6; g.globalAlpha = 0.95; g.beginPath();
-      fit.forEach((q, i) => { const X = cx + (q[0] - cx) * sc / size, Y = cy + (q[1] - cy) * sc / size; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke();
-      g.globalAlpha = 1;
-      if (hold) {
-        const r = (p - 0.62) * 900; if (r < 140 && !this.calm) { g.strokeStyle = ACC; g.globalAlpha = 1 - r / 140; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, size + r, 0, 7); g.stroke(); g.globalAlpha = 1; }
-        h.cat.forEach((ci, i) => this.label(g, sA[i], T.stars[ci]?.name || '', INK, 12));
-      }
-    }
-  }
-  _shape2d(cat) {
-    const v = cat.map(i => this.T.stars[i]?.v); if (v.some(x => !x)) return null;
-    const c = norm(add(add(v[0], v[1]), v[2])), e1 = norm(sub(v[0], mul(c, dot(v[0], c)))), e2 = cross(c, e1);
-    const q = v.map(x => { const d = dot(x, c); return [dot(x, e1) / d, -dot(x, e2) / d]; });
-    const mx = (q[0][0] + q[1][0] + q[2][0]) / 3, my = (q[0][1] + q[1][1] + q[2][1]) / 3, r = Math.max(...q.map(a => Math.hypot(a[0] - mx, a[1] - my)));
-    return q.map(a => [(a[0] - mx) / r, (a[1] - my) / r]);
-  }
-  /* similarity fit of a unit 2D shape onto three screen points (same vertex order) */
-  _fit2d(xs, sA) {
-    const cx = (sA[0][0] + sA[1][0] + sA[2][0]) / 3, cy = (sA[0][1] + sA[1][1] + sA[2][1]) / 3;
-    let a = 0, b = 0, n = 0;
-    for (let i = 0; i < 3; i++) { const X = sA[i][0] - cx, Y = sA[i][1] - cy, x = xs[i][0], y = xs[i][1]; a += x * X + y * Y; b += x * Y - y * X; n += x * x + y * y; }
-    a /= n; b /= n;
-    return xs.map(([x, y]) => [cx + a * x - b * y, cy + b * x + a * y]);
-  }
-
-  /* ---------------------------------------------------------- 5. the catalogue locks on */
-  s_lock(g, p) {
-    const T = this.T; if (!this.R) return;
-    this.dome(g, 0.6);
-    const k = E.io3(seg(p, 0.08, 0.58));
-    const R = k < 1 ? slerpM(this.Rspin, this.R0, k) : slerpM(this.R0, this.R, seg(p, 0.58, 0.8));
-    for (const i of T.field) {
-      const d = this.catDir(i, R); if (!d) continue;
-      const m = T.stars[i].mag; this.dot(g, this.sky(d), Math.max(0.8, 2.6 - m * 0.35), INK, 0.75);
-    }
-    const lock = p > 0.58;
-    for (const q of this.pairs) {
-      const s = this.dot(g, this.sky(this.rayF[q.img]), lock ? 4.5 : 3.5, ACC, lock ? 0.95 : 0.4, true);
-    }
-    if (lock) for (const q of this.named.slice(0, 4)) this.label(g, this.P(this.sky(this.rayF[q.img])), T.stars[q.cat].name, INK, 12, 9);
-  }
-
-  /* ---------------------------------------------------------- 6. wrong pairs drop, the chance falls */
-  s_odds(g, p) {
-    const T = this.T;
-    this.dome(g, 0.4);
-    for (const i of T.field) { const d = this.catDir(i); if (d) this.dot(g, this.sky(d), 1, DIM, 0.6); }
-    const fall = E.in3(seg(p, 0.1, 0.5));
-    for (const [im] of this.dropped) {
-      const d = this.rayF[im]; if (!d) continue;
-      const q = add(this.sky(d), [0, -fall * 0.8, 0]);
-      this.dot(g, q, 4, BAD, 1 - fall, true);
-    }
-    for (const q of this.pairs) this.dot(g, this.sky(this.rayF[q.img]), 4, ACC, 0.9, true);
-  }
-
-  /* ---------------------------------------------------------- 7. the lens bends, errors shrink */
-  s_distort(g, p) {
-    const T = this.T, S = T.solve, st = S.stages || [];
-    const EX = 20;                                                // the bend, enlarged x20 (labelled)
-    const flex = Math.sin(seg(p, 0.05, 0.45) * Math.PI * 2) * (1 - seg(p, 0.35, 0.55));
-    const k1 = (S.k1 || 0) * (1 + flex) * EX, cx = this.cam.cx, cy = this.cam.cy, f = this.cam.f;
-    const warp = (x, y) => { const X = (x - cx) / f, Y = (y - cy) / f, r2 = X * X + Y * Y, s = 1 + k1 * r2 * (1 - seg(p, 0.5, 0.7)); return [cx + X * s * f, cy + Y * s * f]; };
-    this.photo(g, 0.6, this.cam, warp);
-    // a grid on the picture that bends with the lens
-    g.globalAlpha = 0.5;
-    for (let k = 0; k <= 6; k++) {
-      this.path(g, Array.from({ length: 13 }, (_, j) => this.planePt(...warp(T.w * k / 6, T.h * j / 12))), LINE);
-      this.path(g, Array.from({ length: 13 }, (_, j) => this.planePt(...warp(T.w * j / 12, T.h * k / 6))), LINE);
-    }
-    g.globalAlpha = 1;
-    // residual of every pair, enlarged x40, shrinking from the first round to the last
-    const R40 = 40, r0 = st[0]?.rmsBefore || S.rms, rN = S.rms;
-    const sc = lerp(r0 / Math.max(rN, 1e-6), 1, E.out3(seg(p, 0.3, 0.85)));
-    for (const q of this.pairs) {
-      const s = this.img[q.img], a = this.P(this.planePt(s[0], s[1])), b = this.P(this.planePt(s[0] + q.dx * R40 * sc, s[1] + q.dy * R40 * sc));
-      if (!a || !b) continue;
-      g.strokeStyle = ACC; g.lineWidth = 1.2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-      g.fillStyle = INK; g.beginPath(); g.arc(a[0], a[1], 1.6, 0, 7); g.fill();
-    }
-    this.tag(g, getLang() === 'th' ? `ความโค้ง ขยาย ×${EX} · เส้นคลาด ขยาย ×${R40}` : `Bend enlarged ×${EX} · errors enlarged ×${R40}`);
-  }
-
-  /* ---------------------------------------------------------- 8. gravity: which way is up */
-  s_gravity(g, p) {
-    const T = this.T, sh = T.shot;
-    this.dome(g, 0.8, true);
-    this.photo(g, 0.7);
-    for (const q of this.pairs) this.dot(g, this.sky(this.rayF[q.img]), 2, ACC, 0.6);
-    // the plumb line drops, then shoots up to the zenith
-    const o = this.planePt(this.cam.cx, this.cam.cy), down = E.out3(seg(p, 0.08, 0.35)), up = E.whip(seg(p, 0.38, 0.62));
-    const bottom = add(o, [0, -0.5 * down, 0]);
-    this.line(g, o, bottom, INK, 2, 0.9);
-    if (down > 0.9) { const s = this.P(bottom); if (s) { g.fillStyle = INK; g.beginPath(); g.moveTo(s[0] - 6, s[1] - 8); g.lineTo(s[0] + 6, s[1] - 8); g.lineTo(s[0], s[1] + 2); g.fill(); } }
-    if (up > 0) {
-      const top = lerp3([0, 0, 0], [0, 1, 0], up);
-      this.line(g, [0, 0, 0], top, ACC, 2.4, 1);
-      if (up >= 1) { const s = this.dot(g, [0, 1, 0], 6, ACC, 1, true); this.label(g, s, getLang() === 'th' ? 'จุดเหนือศีรษะ' : 'Zenith', ACC, 13, 12); }
-    }
-    this.dot(g, [0, 0, 0], 3, INK);
-  }
-  /* no tilt: the film stops here and asks */
-  s_ask(g, p) {
-    this.dome(g, 0.8, true); this.photo(g, 0.7);
-    for (const q of this.pairs) this.dot(g, this.sky(this.rayF[q.img]), 2, ACC, 0.6);
-    const o = this.planePt(this.cam.cx, this.cam.cy), a = Math.sin(p * Math.PI * 3) * 0.6 * (this.calm ? 0 : 1);
-    for (const d of [[0, -1, 0], [Math.sin(a), -Math.cos(a), 0], [-Math.sin(a + 1), -Math.cos(a + 1), 0]]) this.line(g, o, add(o, mul(d, 0.35)), DIM, 1.5, 0.6);
-  }
-  s_nomatch(g, p) { this.photo(g, 0.6); }
-
-  /* ---------------------------------------------------------- 9. refraction, then again (6 passes) */
-  s_refract(g, p) {
-    const T = this.T, sh = T.shot, EX = 120;
-    this.dome(g, 0.8, true);
-    const slide = E.io3(seg(p, 0.1, 0.55));
-    // every star used: from where it appears (higher) to where it is
-    for (const r of sh.refraction) {
-      const d = this.rayF[r.img]; if (!d) continue;
-      const h = Math.asin(clamp(d[1], -1, 1)), lift = r.refrAs / 3600 * D2R * EX * (1 - slide);
-      const az = Math.atan2(d[0], -d[2]), hh = h + lift - r.refrAs / 3600 * D2R * EX * 0;
-      const q = [Math.sin(az) * Math.cos(hh), Math.sin(hh), -Math.cos(az) * Math.cos(hh)];
-      this.dot(g, q, 2.2, ACC, 0.9);
-      if (slide < 1) this.line(g, q, [Math.sin(az) * Math.cos(h), Math.sin(h), -Math.cos(az) * Math.cos(h)], ACC, 1, 0.35);
-    }
-    this.line(g, [0, 0, 0], [0, 1, 0], ACC, 1.6, 0.8);
-    this.dot(g, [0, 1, 0], 5, ACC, 1, true);
-    const ex = refractionExample(T);
-    if (ex) this.tag(g, getLang() === 'th' ? `ขยาย ×${EX} · จริง ${ex.refrAs.toFixed(1)}″ ที่มุมเงย ${ex.alt.toFixed(1)}°` : `Enlarged ×${EX} · real ${ex.refrAs.toFixed(1)}″ at ${ex.alt.toFixed(1)}° up`);
-    // the passes: the answer settles
-    const k = seg(p, 0.55, 0.95), n = Math.ceil(k * sh.iters.length);
-    g.font = '500 12px "Plex Mono", monospace'; g.textBaseline = 'top';
-    sh.iters.slice(0, n).forEach((it, i) => { g.fillStyle = i === n - 1 ? INK : DIM; g.fillText(`${i + 1}  ${it.lat.toFixed(5)}  ${it.lon.toFixed(5)}`, 20, this.h * 0.5 + i * 17); });
-  }
-
-  /* ---------------------------------------------------------- the globe (10-12) */
-  globe(g, cx, cy, R, lon0, lat0, spin = 0, alpha = 1) {
-    g.save(); g.globalAlpha = alpha;
-    g.fillStyle = '#0b0d10'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.strokeStyle = '#3a3f46'; g.lineWidth = 1; g.stroke();
-    const c0 = Math.cos(lat0 * D2R), s0 = Math.sin(lat0 * D2R);
-    const pr = (lon, lat) => {
-      const l = (lon + spin - lon0) * D2R, p = lat * D2R, x = Math.cos(p) * Math.sin(l), y = c0 * Math.sin(p) - s0 * Math.cos(p) * Math.cos(l), z = s0 * Math.sin(p) + c0 * Math.cos(p) * Math.cos(l);
-      return [cx + R * x, cy - R * y, z];
+  /* reduced motion: one still per part, crossfading */
+  _still(t) {
+    const n = this.parts.length, d = this.duration / n, k = Math.min(n - 1, Math.floor(t / d)), x = (t - k * d) / d;
+    if (!this._stills) this._stills = [];
+    const shot = i => {
+      if (this._stills[i]) return this._stills[i];
+      const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height;
+      const p = this.parts[i]; this._frame(i === n - 1 ? p.b : p.b - 0.35, c.getContext('2d'));
+      return (this._stills[i] = { c, drawn: this.drawn });
     };
-    this.gp = pr;
-    // graticule
-    g.strokeStyle = '#1c1f24'; g.lineWidth = 1;
-    for (let lat = -60; lat <= 60; lat += 30) this._gline(g, Array.from({ length: 73 }, (_, k) => pr(k * 5, lat)));
-    for (let lon = 0; lon < 360; lon += 30) this._gline(g, Array.from({ length: 37 }, (_, k) => pr(lon, -90 + k * 5)));
-    // coastlines
-    if (this.world) { g.strokeStyle = '#6a7079'; g.lineWidth = 1; for (const r of this.world) this._gline(g, r.map(([lo, la]) => pr(lo, la))); }
-    // Greenwich
-    g.strokeStyle = '#4a5058'; g.setLineDash([3, 3]); this._gline(g, Array.from({ length: 37 }, (_, k) => pr(0, -90 + k * 5))); g.setLineDash([]);
-    g.restore();
-    return pr;
+    const g = this.g, cur = shot(k);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(cur.c, 0, 0);
+    if (k > 0 && x < 0.16) { g.globalAlpha = 1 - x / 0.16; g.drawImage(shot(k - 1).c, 0, 0); g.globalAlpha = 1; }
+    this.drawn = cur.drawn;
   }
-  _gline(g, pts) { g.beginPath(); let on = false; for (const q of pts) { if (q[2] < 0) { on = false; continue; } if (on) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); on = true; } g.stroke(); }
-
-  /* ---------------------------------------------------------- 10. the Earth turns to the time of the shot */
-  s_earth(g, p) {
-    const T = this.T, z = T.zenith, ti = T.time;
-    const k = E.out3(seg(p, 0, 0.35)), R = lerp(this.w * 3, this.w * 0.36, k), cy = lerp(this.h * 2.2, this.h * 0.47, k);
-    const turn = (this.calm ? E.io3 : E.out3)(seg(p, 0.25, 0.85)) * ti.gastDeg;
-    // view the Earth from the zenith's direction in the sky (RA fixed); the Earth turns under it by GAST
-    this.globe(g, this.w / 2, cy, R, z.ra, z.dec, turn);
-    const s = this.gp(z.ra - turn, z.dec);
-    if (s[2] > 0) { g.strokeStyle = ACC; g.lineWidth = 2; g.beginPath(); g.arc(s[0], s[1], 7, 0, 7); g.stroke(); }
-    g.font = '500 13px "Plex Mono", monospace'; g.fillStyle = ACC; g.textBaseline = 'top';
-    g.fillText(`θ = ${turn.toFixed(4)}°`, 20, this.h * 0.73);
+  _frame(t, g) {
+    const keep = this.g; this.g = g;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = BG; g.fillRect(0, 0, this.w, this.h);
+    this.drawn = []; this.labels = [];
+    this._cam(t);
+    const tilt = this.tilt, ok = this.ok;
+    // which lens the rays go through: the guess, then the guess corrected by the triangle, then the final lens
+    this.camNow = !ok ? this.camF : t < 31.4 ? this.camG : t < 33.2 ? lerpCam(this.camG, this.camH, ramp(t, 31.4, 32.4)) : lerpCam(this.camH, this.camF, ramp(t, 33.2, 34.2));
+    const mapA = this._mapAlpha(t);
+    if (mapA < 1) {
+      if (ok) this._sky(t);
+      if (tilt) this._earth(t);
+      if (ok) this._rays(t);
+      this._photo(t);
+      if (ok) this._match(t);
+      if (ok) this._down(t);
+    }
+    if (tilt) this._land(t, mapA);
+    this._labels();
+    this._chrome(t, mapA);
+    this.g = keep;
   }
 
-  /* ---------------------------------------------------------- 11. touchdown: Dec -> latitude, RA - GAST -> longitude */
-  s_land(g, p) {
-    const T = this.T, z = T.zenith, ti = T.time;
-    const R = lerp(this.w * 0.36, this.w * 1.6, E.io3(seg(p, 0.45, 1)));
-    this.globe(g, this.w / 2, this.h * 0.47 + (R - this.w * 0.36) * 0.0, R, z.lonI, z.latI, 0);
-    const pr = this.gp;
-    // latitude line and meridian of the answer
-    g.strokeStyle = ACC; g.globalAlpha = 0.6; g.lineWidth = 1;
-    this._gline(g, Array.from({ length: 73 }, (_, k) => pr(k * 5, z.latI)));
-    this._gline(g, Array.from({ length: 37 }, (_, k) => pr(z.lonI, -90 + k * 5))); g.globalAlpha = 1;
-    const drop = E.in3(seg(p, 0.1, 0.42)), s = pr(z.lonI, z.latI);
-    const y = lerp(s[1] - this.h * 0.5, s[1], drop);
-    g.fillStyle = ACC; g.beginPath(); g.arc(s[0], y, 5, 0, 7); g.fill();
-    if (drop >= 1 && !this.calm) { const r = (p - 0.42) * 600; if (r < 80) { g.strokeStyle = ACC; g.globalAlpha = 1 - r / 80; g.beginPath(); g.arc(s[0], s[1], 6 + r, 0, 7); g.stroke(); g.globalAlpha = 1; } }
-    // the two small corrections, enlarged and labelled: polar motion, then the local tilt of gravity
-    if (p > 0.6) {
-      const th = getLang() === 'th';
-      const pm = Math.hypot(z.lat - z.latI, (z.lon - z.lonI) * Math.cos(z.latI * D2R)) * 111320, dv = Math.hypot(z.latG - z.lat, (z.lonG - z.lon) * Math.cos(z.lat * D2R)) * 111320;
-      this.tag(g, th ? `ขั้วโลกเคลื่อน ${pm.toFixed(1)} ม. · แรงโน้มถ่วงเอียง ${dv.toFixed(0)} ม.` : `Polar motion ${pm.toFixed(1)} m · gravity tilt ${dv.toFixed(0)} m`);
+  /* ---------------------------------------------------------- 1-4: the picture, one star, its pixels */
+  _photo(t) {
+    const a = this.ok ? 1 - ramp(t, 26.5, 28) * 0.85 - ramp(t, 34.4, 35.4) * 0.15 : 1;
+    if (a <= 0.01) return;
+    const T = this.T, g = this.g, f = this.camNow?.f || this.camG.f, P = this.patch;
+    const zoomed = ramp(t, 3.2, 4.4) * (1 - ramp(t, 15.2, 16.6));     // the camera is among the pixels
+    const pa = a * (1 - 0.55 * zoomed);
+    // the picture, textured on its plane
+    const corner = (x, y) => this.P(this.planePt(x, y, f));
+    const C0 = this.crop, cropOn = a * ramp(t, 1.6, 3.6) * (1 - ramp(t, 15.6, 17)) > 0.99 && C0 && this._covers([corner(C0.x0 - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 - 0.5), corner(C0.x0 + C0.n - 0.5, C0.y0 + C0.n - 0.5), corner(C0.x0 - 0.5, C0.y0 + C0.n - 0.5)]);
+    if (this.tex && pa > 0.01 && !cropOn) {
+      // drawn opaque, then dimmed with a dark fill over its outline: the same picture as a see-through one on the black sky, and cheaper
+      g.save(); g.globalAlpha = a;
+      this._mesh(this.tex, (u, v) => corner(u - 0.5, v - 0.5), T.w, T.h, 8);
+      g.restore();
+      this._dim(corner, -0.5, -0.5, T.w - 0.5, T.h - 0.5, a * 0.55 * zoomed);
+    } else if (pa > 0.01) {
+      const q = [corner(-0.5, -0.5), corner(T.w - 0.5, -0.5), corner(T.w - 0.5, T.h - 0.5), corner(-0.5, T.h - 0.5)];
+      if (q.every(Boolean)) { g.globalAlpha = pa; g.fillStyle = '#0b0d10'; g.beginPath(); q.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.globalAlpha = 1; }
+    }
+    this.path([[-0.5, -0.5], [T.w - 0.5, -0.5], [T.w - 0.5, T.h - 0.5], [-0.5, T.h - 0.5]].map(([x, y]) => this.planePt(x, y, f)), '#3a3f46', 1, a, true);
+    // the pixels around the star, sharp (nearest neighbour), as the camera gets close
+    const ca = a * ramp(t, 1.6, 3.6) * (1 - ramp(t, 15.6, 17));
+    if (this.crop && ca > 0.01) {
+      const C = this.crop;
+      g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = ca;
+      this._mesh([C.c], (u, v) => corner(C.x0 + u - 0.5, C.y0 + v - 0.5), C.n, C.n, 6, true);
+      g.restore();
+      this._dim(corner, C.x0 - 0.5, C.y0 - 0.5, C.x0 + C.n - 0.5, C.y0 + C.n - 0.5, ca * 0.45 * ramp(t, 4.6, 6.2) * (1 - ramp(t, 14.2, 15.6)));
+    }
+    this.label(this.planePt(T.w - 0.5, -0.5, f), this.txt.photo, a * fade(t, 0.5, 3.0), { dx: -10, dy: -16, col: DIM });
+    if (P) this._terrain(t, a);
+    else if (this.facts.x != null) {   // an older saved result: no pixels kept, the centre only
+      const s = this.star(this.planePt(this.facts.x, this.facts.y, f), 3, fade(t, 11.2, 17.2), true);
+      this.label(s, this.txt.xy, fade(t, 11.6, 16.8), { col: ACC });
+    }
+    // 4. every detection lights up
+    const da = a * ramp(t, 14.6, 15.4);
+    if (da > 0.01) {
+      const N = this.img.length;
+      for (let j = 0; j < N; j++) {
+        const on = ramp(t, 14.8 + 2.2 * j / N, 15.3 + 2.2 * j / N) * da;
+        if (on <= 0) continue;
+        const s = this.img[j];
+        this.star(this.planePt(s[0], s[1], f), 1.1 + 1.6 * Math.max(0, 1 - j / 40), on * 0.95);
+      }
+      this.label(this.planePt(T.w - 0.5, T.h - 0.5, f), this.txt.nDet, fade(t, 16.2, 21.6), { dx: -10, dy: 16 });
+    }
+    if (!this.ok) this.label(this.planePt(T.w / 2, T.h / 2, f), this.txt.nomatch, fade(t, 18.4, 21.6, 0.8), { col: ACC });
+  }
+
+  /* an image on the photo plane: split into triangles so the perspective holds
+     (fewer when the plane faces the camera), each drawn from its own patch of
+     the image, and only those on screen */
+  _mesh(levels, at, W, H, nMax, sharp = false) {
+    const g = this.g, c4 = [at(0, 0), at(W, 0), at(0, H), at(W, H)];
+    // screen pixels per image pixel. Magnified: nearest neighbour, so each pixel shows as a square
+    // (and it costs less to draw). Shrunk: the copy halved enough times to be about the size it is drawn.
+    let img = levels[0], k = 0;
+    if (c4[0] && c4[1] && c4[2]) {
+      const m = Math.max(Math.hypot(c4[1][0] - c4[0][0], c4[1][1] - c4[0][1]) / W, Math.hypot(c4[2][0] - c4[0][0], c4[2][1] - c4[0][1]) / H) * this.dpr;
+      if (!sharp) g.imageSmoothingEnabled = m < 1.2;
+      while (k + 1 < levels.length && m * 2 ** (k + 1) <= 1.4) k++;
+      img = levels[k];
+    }
+    const sx = img.width / W, sy = img.height / H;
+    let n = nMax;
+    if (c4.every(Boolean)) { const z = c4.map(q => q[2]), r = Math.max(...z) / Math.min(...z); n = Math.max(1, Math.min(nMax, Math.ceil((r - 1) * 20))); }   // the more the depth varies, the more pieces
+    const pts = [];
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) pts.push(at(W * i / n, H * j / n));
+    const tw = W / n, th = H / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const A = pts[j * (n + 1) + i], B = pts[j * (n + 1) + i + 1], C = pts[(j + 1) * (n + 1) + i], D = pts[(j + 1) * (n + 1) + i + 1];
+      if (!A || !B || !C || !D) continue;
+      const xs = [A[0], B[0], C[0], D[0]], ys = [A[1], B[1], C[1], D[1]];
+      if (Math.max(...xs) < 0 || Math.min(...xs) > this.w || Math.max(...ys) < 0 || Math.min(...ys) > this.h) continue;
+      const u0 = i * tw * sx, u1 = (i + 1) * tw * sx, v0 = j * th * sy, v1 = (j + 1) * th * sy;
+      tex(g, img, [u0, v0], [u1, v0], [u0, v1], A, B, C);
+      tex(g, img, [u1, v0], [u1, v1], [u0, v1], B, D, C);
     }
   }
 
-  /* ---------------------------------------------------------- 12. more shots; dive into the map */
-  s_shots(g, p) {
-    const T = this.T, ss = T.session, fin = ss?.final; if (!fin) return;
-    const pre = ss.prefix.filter(Boolean);
-    const mv = this.o.map;
-    const dive = E.io3(seg(p, 0, 0.3));
-    const sigFin = pre[pre.length - 1].sigmaKm;
-    // show the map around the answer, wide enough for the first (widest) circle
-    const mid = Math.max(sigFin * 4, Math.min(400, pre[0].sigmaKm * 2.6));
-    const showKm = p < 0.8 ? lerp(1200, mid, dive) : Math.exp(lerp(Math.log(mid), Math.log(Math.max(sigFin * 3.5, 2)), E.io3(seg(p, 0.8, 0.97))));
-    if (mv) {
-      mv.view.fitKm(fin.lon, fin.lat, showKm); mv.view.draw();
-      g.globalAlpha = E.out3(seg(p, 0, 0.2)); g.drawImage(mv.cv, 0, 0, this.w, this.h); g.globalAlpha = 1;
-    } else this.globe(g, this.w / 2, this.h / 2, this.w * 0.45, fin.lon, fin.lat);
-    const view = mv ? mv.view : null;
-    const toS = (lat, lon) => (view ? view.screenOf(lon, lat) : [this.w / 2, this.h / 2]);
-    const pxkm = view ? view.pxPerKm(fin.lat) : 1;
-    // each shot's own answer, and the shared answer shrinking as shots are added
-    const k = seg(p, 0.25, 0.9), n = Math.max(1, Math.ceil(k * pre.length));
-    ss.shots.slice(0, n).forEach((q, i) => { const s = toS(q.lat, q.lon); g.strokeStyle = DIM; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], 4, 0, 7); g.stroke(); });   // each shot alone: a small ring
-    const cur = pre[n - 1], s = toS(cur.lat, cur.lon), r = cur.sigmaKm * pxkm;
-    g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
-    g.beginPath(); g.arc(s[0], s[1], Math.max(4, r), 0, 7); g.fill(); g.stroke();
-    if (mv) {   // bottom right: the play button holds the bottom left
+  /* does this screen quad cover the whole screen? */
+  _covers(q) {
+    if (!q.every(Boolean)) return false;
+    const inside = (x, y) => { let sg = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (c === 0) continue; if (sg && Math.sign(c) !== sg) return false; sg = Math.sign(c); } return true; };
+    return inside(0, 0) && inside(this.w, 0) && inside(this.w, this.h) && inside(0, this.h);
+  }
+  /* a dark fill over a rectangle of the photo plane */
+  _dim(corner, x0, y0, x1, y1, al) {
+    if (al <= 0.01) return;
+    const q = [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1)]; if (!q.every(Boolean)) return;
+    const g = this.g; g.globalAlpha = al; g.fillStyle = BG; g.beginPath(); q.forEach((s, i) => (i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]))); g.closePath(); g.fill(); g.globalAlpha = 1;
+  }
+
+  /* 2-3: brightness as height; the background, then the threshold rising like water; the weighted centre */
+  _terrain(t, a) {
+    const P = this.patch, g = this.g, n = this.pn, u = this.u, hv = mul(this.axis, -1);
+    const rise = ramp(t, 4.6, 7.0) * (1 - ramp(t, 14.4, 16.2));
+    const on = a * ramp(t, 3.0, 4.2) * (1 - ramp(t, 15.8, 17.0));
+    if (on <= 0.01) return;
+    const H = v => v * this.hs * rise;                         // height, in pixel widths
+    const bgA = fade(t, 7.0, 15.4, 0.7), wA = fade(t, 8.6, 15.4, 0.7);
+    const bgL = H(P.bg) * ramp(t, 7.0, 8.2), wL = lerp(H(P.bg), H(P.thr), ramp(t, 8.6, 10.4));
+    const p00 = this.planePt(0, 0), ex = sub(this.planePt(1, 0), p00), ey = sub(this.planePt(0, 1), p00), hu = mul(hv, u);
+    const at = (x, y, h) => [p00[0] + x * ex[0] + y * ey[0] + h * hu[0], p00[1] + x * ex[1] + y * ey[1] + h * hu[1], p00[2] + x * ex[2] + y * ey[2] + h * hu[2]];
+    const eye = this.V.eye;
+    // the columns, far to near
+    const cols = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = P.x0 + i, y = P.y0 + j, hgt = H(P.px[k]);
+      cols.push({ k, x, y, hgt, d: len(sub(at(x, y, hgt / 2), eye)) });
+    }
+    cols.sort((p, q) => q.d - p.d);
+    if (!this.pcol) {   // each pixel's colour (from the picture, else grey from its brightness) and its shades, once
+      const rgbOf = k => (this.prgb ? this.prgb[k] : (v => [v, v, v])(Math.round(255 * Math.sqrt(clamp(P.px[k] / this.pmax)))));
+      this.pcol = P.px.map((_, k) => { const c = rgbOf(k); return [0.55, 0.7, 0.62, 0.78, 1].map(m => `rgb(${Math.round(c[0] * m)},${Math.round(c[1] * m)},${Math.round(c[2] * m)})`); });
+    }
+    const quad = (pts, fill, al) => {
+      const s = pts.map(p => this.P(p)); if (s.some(q => !q)) return;
+      g.globalAlpha = al; g.fillStyle = fill; g.beginPath(); s.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill();
+    };
+    const pxOnScreen = this.V.F * u / this.V.dist;
+    const gap = clamp((pxOnScreen - 6) / 10) * 0.035;
+    const segment = (lo, hi) => {
+      for (const c of cols) {
+        if (c.hgt <= lo && lo > 0) continue;
+        const top = Math.min(c.hgt, hi), x = c.x, y = c.y, col = this.pcol[c.k];
+        if ((top - lo) * pxOnScreen > 0.35) {     // the sides that face the camera (none when too short to see)
+          for (const [dx, dy, s] of SIDES) {
+            const mid = at(x + dx, y + dy, (lo + top) / 2), nrm = sub(at(x + dx, y + dy, 0), at(x, y, 0));
+            if (dot(nrm, sub(eye, mid)) <= 0) continue;
+            const ex = dx ? 0 : 0.5, ey = dy ? 0 : 0.5;
+            quad([at(x + dx - ex, y + dy - ey, lo), at(x + dx + ex, y + dy + ey, lo), at(x + dx + ex, y + dy + ey, top), at(x + dx - ex, y + dy - ey, top)], col[s], on);
+          }
+        }
+        if (c.hgt <= hi) {
+          const e = 0.5 - gap;   // a thin gap round each top: the pixel grid
+          quad([at(x - e, y - e, c.hgt), at(x + e, y - e, c.hgt), at(x + e, y + e, c.hgt), at(x - e, y + e, c.hgt)], col[4], on);
+        }
+      }
+      g.globalAlpha = 1;
+    };
+    const x0 = P.x0 - 0.5, y0 = P.y0 - 0.5, x1 = P.x0 + n - 0.5, y1 = P.y0 + n - 0.5;
+    const sheet = (lv, fill, edge, al) => {
+      if (al <= 0.01) return;
+      const pts = [at(x0, y0, lv), at(x1, y0, lv), at(x1, y1, lv), at(x0, y1, lv)];
+      quad(pts, fill, al); this.path(pts, edge, 1.2, al * 0.8, true); g.globalAlpha = 1;
+    };
+    const levels = [];
+    if (bgA > 0.01 && bgL > 0) levels.push([bgL, 'rgba(139,144,151,0.20)', DIM, bgA * on]);
+    if (wA > 0.01) levels.push([wL, 'rgba(255,176,32,0.16)', ACC, wA * on]);
+    let lo = 0;
+    for (const [lv, fill, edge, al] of levels) { segment(lo, lv); sheet(lv, fill, edge, al); lo = lv; }
+    segment(lo, Infinity);
+    // labels on the terrain
+    const pk = at(P.peakX, P.peakY, H(P.px[(n * n) >> 1]));
+    this.label(pk, this.txt.peak, on * fade(t, 6.4, 10.6), { dx: 16, dy: -18 });
+    this.label(at(x1, y1, bgL), this.txt.bg, on * bgA * fade(t, 7.6, 14.6), { dx: 12, dy: 18, col: DIM });
+    this.label(at(x1, y0, wL), this.txt.thr, on * wA * fade(t, 9.6, 14.6), { dx: 12, dy: -12, col: ACC });
+    // 3. the brightness-weighted centre: the window it is taken over, and a dot sliding from the peak pixel to it
+    const cA = on * fade(t, 11.0, 15.6, 0.5);
+    if (cA > 0.01) {
+      const wx = P.wx, wy = P.wy, r = P.rad + 0.5;
+      const lv = Math.max(bgL, 0) + 0.02;
+      g.setLineDash([4, 3]); this.path([at(wx - r, wy - r, lv), at(wx + r, wy - r, lv), at(wx + r, wy + r, lv), at(wx - r, wy + r, lv)], ACC, 1.2, cA * 0.85, true); g.setLineDash([]);
+      this.label(at(wx - r, wy + r, lv), this.txt.win, cA * fade(t, 11.2, 13.6), { dx: -12, dy: 16, col: DIM });
+      const m = ramp(t, 11.6, 13.0), px = lerp(P.peakX, P.x, m), py = lerp(P.peakY, P.y, m);
+      const dotP = at(px, py, wL + 0.05);
+      this.star(dotP, 3.2, cA, true);
+      this.label(dotP, this.txt.xy, on * fade(t, 12.8, 16.4), { dx: 16, dy: 18, col: ACC });
+    }
+  }
+
+  /* ---------------------------------------------------------- 5: rays through the lens to the dome */
+  _sky(t) {
+    const g = this.g;
+    // the dome: an alt-az grid (the real horizon when the tilt is known), faint
+    const dA = ramp(t, 18.6, 20.6) * (this.tilt ? 1 - 0.4 * ramp(t, 42.6, 44.2) * 1 - 0.6 * ramp(t, 43.6, 45) : 1);
+    if (dA > 0.01) {
+      if (this.tilt) {   // the real horizon and the zenith
+        const altaz = (alt, az) => [Math.sin(az * D2R) * Math.cos(alt * D2R), Math.sin(alt * D2R), -Math.cos(az * D2R) * Math.cos(alt * D2R)];
+        for (const alt of [-60, -30, 0, 30, 60]) this.path(Array.from({ length: 73 }, (_, k) => altaz(alt, k * 5)), alt === 0 ? '#2c3138' : LINE, 1, dA * (alt < 0 ? 0.45 : 0.9));
+        for (let az = 0; az < 360; az += 30) this.path(Array.from({ length: 37 }, (_, k) => altaz(-90 + k * 5, az)), LINE, 1, dA * 0.7);
+      } else {           // no tilt: the horizon is unknown, so the dome is drawn around the lens's axis only
+        const a = this.axis, e1 = this.side, e2 = cross(e1, a);
+        const ring = (r, th) => add(mul(a, Math.cos(r * D2R)), add(mul(e1, Math.sin(r * D2R) * Math.cos(th * D2R)), mul(e2, Math.sin(r * D2R) * Math.sin(th * D2R))));
+        for (const r of [30, 60, 90, 120, 150]) this.path(Array.from({ length: 73 }, (_, k) => ring(r, k * 5)), LINE, 1, dA * 0.8);
+        for (let th = 0; th < 360; th += 30) this.path(Array.from({ length: 37 }, (_, k) => ring(k * 5, th)), LINE, 1, dA * 0.6);
+      }
+      // from outside, the dome's edge
+      const out = this.V.dist > 1.2 && len(this.V.eye) > 1.05;
+      if (out) { const c = this.P([0, 0, 0]); if (c) { const r = this.V.F / len(this.V.eye) / Math.sqrt(1 - 1 / dot(this.V.eye, this.V.eye)); g.globalAlpha = dA * 0.7; g.strokeStyle = '#2c3138'; g.lineWidth = 1; g.beginPath(); g.arc(c[0], c[1], r, 0, 7); g.stroke(); g.globalAlpha = 1; } }
+    }
+  }
+  _rays(t) {
+    const g = this.g, f = this.camNow.f, NR = this.NR;
+    const rA = 1 - ramp(t, 24.6, 26.4);
+    for (let j = 0; j < NR && rA > 0.01; j++) {
+      const s = this.img[j], k = ramp(t, 18.8 + 1.8 * j / NR, 20.6 + 1.8 * j / NR);
+      if (k <= 0) continue;
+      const A = this.planePt(s[0], s[1], f), D = this.imgDir(j, this.camNow), O = [0, 0, 0];
+      const k1 = clamp(k / 0.28), k2 = clamp((k - 0.28) / 0.72);
+      this.line(A, lerp3(A, O, k1), INK, 0.8, 0.28 * rA);
+      if (k2 > 0) this.line(O, mul(D, k2), ACC, 0.8, 0.32 * rA);
+      if (k2 > 0 && k2 < 1) this.star(mul(D, k2), 1.1, 0.8 * rA, true);
+    }
+    // the lens
+    const lA = ramp(t, 18.6, 19.6) * (1 - ramp(t, 24.8, 26.2));
+    if (lA > 0.01) {
+      const a = this.axis, e1 = norm(cross(a, [0, 1, 0])), e2 = cross(e1, a), r = 0.012;
+      this.path(Array.from({ length: 33 }, (_, k) => add(mul(e1, r * Math.cos(k * Math.PI / 16)), mul(e2, r * Math.sin(k * Math.PI / 16)))), INK, 1.4, lA * 0.9);
+      this.label(add(mul(e2, r), [0, 0, 0]), this.txt.lens, lA * fade(t, 19.4, 24.4), { dx: 12, dy: -20 });
+    }
+  }
+
+  /* ---------------------------------------------------------- 6: triangles; the catalogue locks on */
+  _match(t) {
+    const T = this.T, g = this.g, h = this.hyp, f = this.camNow.f;
+    // the picture's stars on the dome (where the rays land)
+    const dA = ramp(t, 20.0, 21.6) * (this.tilt ? 1 - ramp(t, 42.6, 44.2) : 1);
+    if (dA > 0.01) for (let j = 0; j < this.NR; j++) this.star(this.imgDir(j, this.camNow), 1.3, dA * 0.8, true);
+    if (!h) return;
+    const P3 = h.img.map(i => this.imgDir(i, this.camNow));
+    // triangles drawn on the picture
+    const tr = [...this.tried, h.img];
+    tr.forEach((q, k) => {
+      const main = k === tr.length - 1, e = ramp(t, 22.6 + 0.5 * k, 23.3 + 0.5 * k);
+      const al = e * (main ? 1 - ramp(t, 27.0, 28.0) : 1 - ramp(t, 24.6, 25.4));
+      if (al <= 0.01) return;
+      const pts = q.map(i => this.planePt(this.img[i][0], this.img[i][1], f));
+      for (let s = 0; s < 3; s++) { const A = pts[s], B = pts[(s + 1) % 3], x = clamp(e * 3 - s); if (x > 0) this.line(A, lerp3(A, B, x), main ? ACC : DIM, main ? 1.6 : 1, al); }
+    });
+    // ... and the same triangle on the dome
+    const skyT = ramp(t, 23.6, 24.6) * (this.tilt ? 1 - ramp(t, 42.6, 44.2) : 1);
+    const locked = ramp(t, 30.6, 31.2);
+    if (skyT > 0.01) for (let s = 0; s < 3; s++) this.path(this.arc(P3[s], P3[(s + 1) % 3]), ACC, 1.3 + locked * 0.4, skyT * (0.75 - 0.35 * locked));
+    // catalogue triangles the search compared this one with, each turned onto it (its best rotation,
+    // at its own size); each is turned down for the reason the solver turned it down
+    this.decoys.forEach((d, k) => {
+      const t0 = 25.3 + 0.9 * k, m = ramp(t, t0, t0 + 0.7), al = fade(t, t0, t0 + 1.5, 0.35);
+      if (al <= 0.01) return;
+      const X = mm(d.R, axisAngle(this.cC, (1 - m) * 0.9)), pts = d.v.map(v => this.catDir(v, X));
+      this.path([...pts.flatMap((p, i) => this.arc(p, pts[(i + 1) % 3], 8))], INK, 1.2, al * 0.75);
+      pts.forEach(p => this.ring(p, 3, DIM, al * 0.8, 1));
+      this.label(pts[0], d.why, al * ramp(t, t0 + 0.7, t0 + 0.9), { dx: 12, dy: -14, col: DIM });
+    });
+    // the one that fits: the solver's rotation R0 (a turn from no rotation), then its scale
+    const w = ramp(t, 28.2, 30.0), sca = ramp(t, 30.0, 30.6), back = ramp(t, 31.4, 32.4), Xf = this._Xfield(t);
+    const triA = ramp(t, 28.2, 28.6) * (this.tilt ? 1 - ramp(t, 42.6, 44.2) : 1);
+    if (triA > 0.01) {
+      let C3;
+      if (t < 30.0) { const X = slerpM(this.Rin, this.R0, w); C3 = this.triCat.map(v => this.catDir(v, X)); }
+      else if (t < 33.2) { const cam = t < 31.4 ? lerpCam(this.camH, this.camG, sca) : lerpCam(this.camG, this.camH, back); C3 = this.triCat.map(v => this.catThrough(v, cam)); }
+      else C3 = this.triCat.map(v => this.catDir(v, Xf));
+      for (let s = 0; s < 3; s++) this.path(this.arc(C3[s], C3[(s + 1) % 3]), INK, 1.4 + locked * 0.9, triA * (0.7 + 0.3 * locked));
+      // the lock: the corners settle onto the three stars
+      const rr = lerp(14, 6, ramp(t, 30.5, 31.3));
+      C3.forEach((p, i) => this.ring(p, rr, ACC, triA * ramp(t, 30.3, 30.7) * (1 - 0.5 * ramp(t, 34, 35)), 1.4));
+      this.label(C3[0], this.txt.turn, triA * fade(t, 28.7, 30.9), { dx: 14, dy: -18, col: DIM });
+      const sx = C3.map(p => this.P(p)).filter(Boolean);
+      if (sx.length) { const r = sx.reduce((a, b) => (b[0] > a[0] ? b : a)); this.label([r[0], r[1]], this.txt.locked, triA * fade(t, 30.9, 33.4), { dx: 16, dy: 0, col: ACC }); }
+      C3.forEach((p, i) => this.label(p, T.stars[h.cat[i]]?.name, triA * fade(t, 31.1, 33.6) * (i ? 1 : 0.95), { dx: i === 1 ? -12 : 12, dy: 14, col: INK, size: 11 }));
+      this.C3 = C3;
+    }
+    // then the whole catalogue turns the same way and locks onto the rest
+    const fA = ramp(t, 31.4, 32.0) * (this.tilt ? 1 - 0.7 * ramp(t, 42.6, 44.2) - 0.3 * ramp(t, 43.6, 45) : 1);
+    if (fA > 0.01) {
+      for (const i of this.field) {
+        const s = T.stars[i]; this.star(this.catDir(s.v, Xf), Math.max(0.7, 2.6 - s.mag * 0.38), fA * 0.9);
+      }
+      const ringA = (this.tilt ? 1 - ramp(t, 36.6, 37.6) : 1);
+      this.pairs.forEach((q, k) => { const on = ramp(t, 33.6 + 0.8 * k / this.pairs.length, 34.0 + 0.8 * k / this.pairs.length); if (on > 0) this.ring(this.imgDir(q.img, this.camNow), 4.2, ACC, on * 0.85 * ringA, 1.1); });
+      const low = this.pairAnchor != null && this.P(this.imgDir(this.pairs[this.pairAnchor].img, this.camNow));
+      this.named.forEach((q, k) => this.label(this.catDir(T.stars[q.cat].v, Xf), T.stars[q.cat].name, fade(t, 33.8 + 0.15 * k, this.tilt ? 37.0 : 40.4), { dx: 10, dy: -10, size: 11 }));
+      if (low) this.label([low[0], low[1]], this.txt.pairs, fade(t, 34.0, this.tilt ? 37.2 : 40.4), { dx: 12, dy: 16, col: ACC });
+    }
+  }
+  _Xfield(t) { return t < 33.2 ? slerpM(this.Rin, this.R0, ramp(t, 31.4, 33.2)) : slerpM(this.R0, this.R, ramp(t, 33.2, 34.2)); }
+  /* Up to three catalogue triangles from the index bucket the picture's triangle
+     was looked up in (the trace keeps them), with the check that turned each
+     down, in the solver's order: mirror image, shape, size, then two more
+     stars that must land on catalogue stars. Shown at their own size, turned
+     by their best rotation (Kabsch) onto the picture's triangle through the
+     guessed lens: a mirror image or a wrong size cannot be made to fit. */
+  _decoys() {
+    const T = this.T, h = this.hyp, out = [], si = h.shapeImg, kt = h.keyTol ?? 0.012, ft = h.fTol;
+    const A = h.img.map(i => pixelToRay(this.img[i][0], this.img[i][1], this.camG));
+    const seen = new Set([h.cat.join()]), L = (a, b) => this.L(a, b);
+    const cand = [];
+    for (const b of h.box || []) {
+      const key = b.cat.join(); if (seen.has(key)) continue; seen.add(key);
+      const v = b.cat.map(i => T.stars[i]?.v); if (v.some(x => !x)) continue;
+      const sc = si.s3 / b.s3;
+      let why, rank;
+      if (!b.hand) { why = L('ไม่เข้า · กลับด้าน', 'No fit · mirror image'); rank = 0; }
+      else if (Math.abs(b.k[0] - si.k1) > kt || Math.abs(b.k[1] - si.k2) > kt) { why = L('ไม่เข้า · รูปต่าง', 'No fit · shape'); rank = 2; }
+      else if (ft != null && (sc < 1 / (1 + ft) || sc > 1 + ft)) { why = L(`ไม่เข้า · ขนาด ×${sc.toFixed(2)}`, `No fit · size ×${sc.toFixed(2)}`); rank = 1; }
+      else { why = L('ไม่เข้า · ดาวอื่นไม่ตรง', 'No fit · other stars miss'); rank = 3; }
+      cand.push({ v, R: kabsch(A, v), why, rank, sc, cat: b.cat });
+    }
+    cand.sort((p, q) => p.rank - q.rank);
+    for (const c of cand) { if (out.length >= 3) break; if (out.filter(o => o.rank === c.rank).length < 2) out.push(c); }
+    return out;
+  }
+
+  /* ---------------------------------------------------------- 7: the Earth, gravity, straight overhead */
+  _earth(t) {
+    const g = this.g, eA = ramp(t, 35.0, 36.4); if (eA <= 0.01) return;
+    const V = this.V, C = [0, -RE, 0], th = this.theta = this.gast * ramp(t, 38.4, 42.4);
+    const dc = len(sub(V.eye, C)), cs = this.P(C);
+    g.globalAlpha = eA;
+    if (dc < RE * 1.0005 || !cs) { g.fillStyle = '#0a0d11'; g.fillRect(0, 0, this.w, this.h); }
+    else { const r = V.F * RE / Math.sqrt(Math.max(1e-12, dc * dc - RE * RE)) * (cs[3] * dc / V.F); g.fillStyle = '#0a0d11'; g.beginPath(); g.arc(cs[0], cs[1], r, 0, 7); g.fill(); g.strokeStyle = '#2c3138'; g.lineWidth = 1; g.stroke(); }
+    g.globalAlpha = 1;
+    const vis = p => dot(sub(p, C), sub(V.eye, p)) > 0;
+    const draw = (pts, col, w, al) => {
+      g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); let on = false;
+      for (const p of pts) { if (!vis(p)) { on = false; continue; } const s = this.P(p); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); on = true; }
+      g.stroke(); g.globalAlpha = 1;
+    };
+    for (let lat = -60; lat <= 60; lat += 30) draw(Array.from({ length: 73 }, (_, k) => this.earthPt(lat, k * 5, th)), '#1a1e24', 1, eA);
+    for (let lon = 0; lon < 360; lon += 30) draw(Array.from({ length: 37 }, (_, k) => this.earthPt(-90 + k * 5, lon, th)), '#1a1e24', 1, eA);
+    if (this.world) {   // the coastlines: unit vectors once, then one rotation and one stroke per frame
+      if (!this.coast) {
+        const n = this.world.reduce((s, r) => s + r.length, 0), e = new Float64Array(3 * n), start = new Uint8Array(n); let k = 0;
+        for (const r of this.world) r.forEach(([lo, la], i) => { const p = la * D2R, l = lo * D2R; e[3 * k] = Math.cos(p) * Math.cos(l); e[3 * k + 1] = Math.cos(p) * Math.sin(l); e[3 * k + 2] = Math.sin(p); start[k++] = i === 0; });
+        this.coast = { e, start, n };
+      }
+      const c = Math.cos(th * D2R), sn = Math.sin(th * D2R), Rz = [[c, -sn, 0], [sn, c, 0], [0, 0, 1]], W = mm(this.Hm, Rz).map(r => r.map(x => x * RE));
+      const { e, start, n } = this.coast, ex = V.eye, F = V.F, hw = this.w / 2, hh = this.h / 2;
+      g.globalAlpha = eA; g.strokeStyle = '#6a7079'; g.lineWidth = 1; g.beginPath(); let on = false, lx = 0, ly = 0;
+      for (let k = 0; k < n; k++) {
+        const x = e[3 * k], y = e[3 * k + 1], z = e[3 * k + 2];
+        const qx = W[0][0] * x + W[0][1] * y + W[0][2] * z, qy = W[1][0] * x + W[1][1] * y + W[1][2] * z, qz = W[2][0] * x + W[2][1] * y + W[2][2] * z;   // from the Earth's centre
+        if (start[k]) on = false;
+        const px = qx, py = qy - RE, pz = qz, dx = px - ex[0], dy = py - ex[1], dz = pz - ex[2];
+        if (-(qx * dx + qy * dy + qz * dz) <= 0) { on = false; continue; }          // the far side
+        const zz = dx * V.fwd[0] + dy * V.fwd[1] + dz * V.fwd[2]; if (zz < V.near) { on = false; continue; }
+        const sx = hw + (dx * V.right[0] + dy * V.right[1] + dz * V.right[2]) * F / zz, sy = hh - (dx * V.up[0] + dy * V.up[1] + dz * V.up[2]) * F / zz;
+        if (on) { if (Math.abs(sx - lx) + Math.abs(sy - ly) < 1.2) continue; g.lineTo(sx, sy); } else g.moveTo(sx, sy);   // closer than a pixel to the last point: skipped
+        on = true; lx = sx; ly = sy;
+      }
+      g.stroke(); g.globalAlpha = 1;
+    }
+    this.label(this._low(), this.txt.earth, eA * fade(t, 35.6, 38.6), { dx: 16, dy: 10, col: DIM });
+  }
+  /* the longitude on the Earth that faces the camera's side, for a label */
+  /* a point on the lower part of the Earth as seen, for its labels */
+  _low() { return add([0, -RE, 0], mul(this.V.up, -RE * 0.72)); }
+  _down(t) {
+    if (!this.tilt) { this._ask(t); return; }
+    const O = [0, 0, 0], C = [0, -RE, 0], Z = [0, 1, 0];
+    const fadeAll = 1 - ramp(t, 42.6, 44.2);
+    // the phone: a mark at the origin
+    this.star(O, 2.2, ramp(t, 34.6, 35.4) * fadeAll);
+    const gk = ramp(t, 36.0, 36.9), gA = fadeAll * (1 - 0.5 * ramp(t, 40, 41));
+    if (gk > 0) { this.line(O, lerp3(O, C, gk), INK, 1.6, gA * 0.9); this.label(lerp3(O, C, 0.55 * gk), this.txt.gravity, gA * fade(t, 36.4, 39.4), { dx: -14, dy: 0 }); }
+    const zk = ramp(t, 36.9, 37.9);
+    if (zk > 0) {
+      this.line(O, lerp3(O, Z, zk), ACC, 1.8, fadeAll);
+      if (zk > 0.98) { this.star(Z, 3, fadeAll, true); this.ring(Z, 7, ACC, fadeAll); }
+      this.label(Z, this.txt.zenith, fade(t, 37.6, 42.4), { dx: 14, dy: -6, col: ACC });
+    }
+  }
+  _ask(t) {
+    const O = [0, 0, 0], a = ramp(t, 35.2, 36.6);
+    if (a <= 0.01) return;
+    this.star(O, 2.4, a);
+    // any way could be down: faint candidate plumb lines all round
+    this.g.setLineDash([3, 4]);
+    for (let k = 0; k < 14; k++) { const z = 1 - (2 * k + 1) / 14, r = Math.sqrt(1 - z * z), ph = k * 2.39996; this.line(O, mul([r * Math.cos(ph), z, r * Math.sin(ph)], 0.2), DIM, 1, a * 0.5); }
+    this.g.setLineDash([]);
+    this.label(O, this.txt.ask, fade(t, 35.8, this.duration + 1), { dx: 16, dy: -22, col: ACC, size: 13 });
+    this.label(O, this.txt.askSub, fade(t, 36.4, this.duration + 1), { dx: 16, dy: 6, col: DIM });
+  }
+
+  /* ---------------------------------------------------------- 8: the Earth turns; down into the map */
+  _mapAlpha(t) {
+    if (!this.tilt || !this.o.map || t < 44) return 0;
+    const wkm = this._viewKm();
+    return clamp(Math.log(1400 / wkm) / Math.log(2));          // from 1400 km across to 700 km across
+  }
+  _viewKm() { return 2 * this.V.dist * Math.tan(this.V.fov / 2 * D2R) * (this.w / this.h) * EARTH_KM / RE; }
+  _land(t, mapA) {
+    const F = this.facts, g = this.g;
+    const th = this.gast * ramp(t, 38.4, 42.4);
+    // where the user is, on the turning Earth: it arrives under the zenith
+    const hereA = fade(t, 38.6, 45.4) * (1 - mapA);
+    if (hereA > 0.01 && F.lat != null) {
+      const p = this.earthPt(F.lat, F.lon, th), C = [0, -RE, 0];
+      if (dot(sub(p, C), sub(this.V.eye, p)) > 0) { this.ring(p, 5, ACC, hereA); }
+      this.label(this.earthPt(F.lat, F.lon, th), this.txt.here, fade(t, 42.2, 45.4), { dx: 14, dy: 16, col: ACC });
+    }
+    const sA = ramp(t, 38.4, 38.9) * (1 - ramp(t, 41.8, 42.6));
+    if (sA > 0.01) this.label(this._low(), this.txt.spin, sA, { dx: 16, dy: 22 });
+    // the map, scaled to match the camera, north up
+    if (mapA > 0 && this.o.map) {
+      const mv = this.o.map.view, lat = F.aLat, lon = F.aLon;
+      const pxkm = this.V.F / this.V.dist * RE / EARTH_KM;
+      const zoom = Math.log2(pxkm * 40075.017 * Math.cos(lat * D2R) / 256);
+      mv.setView(lon, lat, zoom); if (mv._raf) { cancelAnimationFrame(mv._raf); mv._raf = 0; }
+      mv.draw();
+      g.globalAlpha = mapA; g.drawImage(this.o.map.cv, 0, 0, this.w, this.h); g.globalAlpha = 1;
+    }
+    // the error circle of all the shots so far
+    const cA = ramp(t, 46.2, 47.0);
+    if (cA > 0 && F.sigmaKm != null) {
+      const c = this.P(this.earthPt(F.aLat, F.aLon, this.gast)); if (!c) return;
+      const r = this.V.F / this.V.dist * F.sigmaKm * RE / EARTH_KM;
+      g.globalAlpha = cA; g.fillStyle = 'rgba(255,176,32,0.10)'; g.strokeStyle = ACC; g.lineWidth = 2;
+      g.beginPath(); g.arc(c[0], c[1], Math.max(4, r), 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+      this.label([c[0] + r * 0.71, c[1] - r * 0.71], this.txt.circle, cA * ramp(t, 46.6, 47.2), { dx: 10, dy: -12, col: ACC, size: 13 });
+    }
+    this._lastMapA = mapA;
+  }
+
+  /* ---------------------------------------------------------- what sits on top */
+  _chrome(t, mapA) {
+    const g = this.g, top = this.o.top || 0;
+    if (this.T.simulated) {
+      g.font = '500 11px Anuphan, sans-serif'; g.textBaseline = 'middle';
+      const s = this.L('ข้อมูลจำลอง ไม่ใช่ผลจริง', 'SIMULATED, not a real result'), w = g.measureText(s).width + 12;
+      g.strokeStyle = ACC; g.lineWidth = 1; g.strokeRect(16.5, 24.5 + top, w, 18); g.fillStyle = ACC; g.fillText(s, 22, 34 + top);
+      this.drawn.push(s);
+    }
+    if (mapA > 0) {
       g.font = '10px Anuphan, sans-serif'; const tx = '© OpenStreetMap contributors', tw = g.measureText(tx).width;
-      g.fillStyle = 'rgba(8,9,11,.7)'; g.fillRect(this.w - tw - 16, this.h - 20, tw + 8, 15);
-      g.fillStyle = '#8a9098'; g.textAlign = 'right'; g.fillText(tx, this.w - 12, this.h - 12); g.textAlign = 'left';
+      g.globalAlpha = mapA; g.fillStyle = 'rgba(4,5,6,.7)'; g.fillRect(this.w - tw - 16, this.h - 20, tw + 8, 15);
+      g.fillStyle = '#8a9098'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillText(tx, this.w - 12, this.h - 9); g.textAlign = 'left'; g.globalAlpha = 1;
+      this.drawn.push(tx);
     }
-  }
-
-  /* ---------------------------------------------------------- words over the picture */
-  tag(g, text) {
-    g.font = '500 12px Anuphan, system-ui, sans-serif'; const w = g.measureText(text).width + 16;
-    const x = 16, y = this.h * 0.66;
-    g.fillStyle = BG; g.globalAlpha = 0.85; g.fillRect(x, y, w, 22); g.globalAlpha = 1;
-    g.strokeStyle = ACC; g.strokeRect(x + 0.5, y + 0.5, w, 22); g.fillStyle = ACC; g.textBaseline = 'middle'; g.fillText(text, x + 8, y + 11.5);
-  }
-  hero(i) {
-    const T = this.T, S = T.solve || {}, id = this.ids[i], th = getLang() === 'th', z = T.zenith, ti = T.time, p = this.p;
-    const count = (a, b, k, d) => (lerp(a, b, E.out3(clamp(k)))).toFixed(d);
-    switch (id) {
-      case 'light': return T.ok ? `f = ${S.f.toFixed(1)} px` : `${T.w} × ${T.h}`;
-      case 'detect': return th ? `${Math.round(T.detect.n * E.out3(seg(p, 0.45, 0.8)))} ดวง` : `${Math.round(T.detect.n * E.out3(seg(p, 0.45, 0.8)))} stars`;
-      case 'rays': return `f ≈ ${S.hyp.fGuess.toFixed(0)} px`;
-      case 'triangles': return p > 0.62 ? `${S.hyp.shapeImg.k1.toFixed(3)} ≈ ${S.hyp.shapeCat.k1.toFixed(3)}` : `${S.hyp.shapeImg.k1.toFixed(3)} : ${S.hyp.shapeImg.k2.toFixed(3)}`;
-      case 'lock': return th ? `${p > 0.58 ? S.stages[0].n : 0} คู่` : `${p > 0.58 ? S.stages[0].n : 0} pairs`;
-      case 'odds': return `P = 10^${count(0, S.logP, seg(p, 0.35, 0.78), 1)}`;
-      case 'distort': return `${count(S.stages[0].rmsBefore, S.rms, seg(p, 0.3, 0.85), 2)} px`;
-      case 'gravity': return `δ = ${z.dec.toFixed(4)}°`;
-      case 'refract': { const e = refractionExample(T); return e ? `${e.refrAs.toFixed(1)}″` : ''; }
-      case 'earth': return `GAST ${ti.gastDeg.toFixed(4)}°`;
-      case 'land': return `${z.latG.toFixed(4)}°  ${z.lonG.toFixed(4)}°`;
-      case 'shots': { const pre = T.session.prefix.filter(Boolean), n = Math.max(1, Math.ceil(seg(p, 0.25, 0.9) * pre.length)); const s = pre[n - 1].sigmaKm; return `±${s < 10 ? s.toFixed(2) : s.toFixed(0)} ${th ? 'กม.' : 'km'}`; }
-      case 'ask': return th ? `จำดาวได้ ${this.pairs.filter(q => q.confirmed).length} ดวง` : `${this.pairs.filter(q => q.confirmed).length} stars named`;
-      case 'nomatch': return th ? 'จับคู่ไม่ได้' : 'No match';
-    }
-    return '';
-  }
-  _overlay(g, i, p) {
-    const st = this.steps[i] || {}, id = this.ids[i], th = getLang() === 'th', W = this.w;
-    const n = this.ids.length;
-    g.textBaseline = 'alphabetic';
-    // counter
-    g.font = '500 12px "Plex Mono", monospace'; g.fillStyle = DIM; g.fillText(`${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 20, 34 + (this.o.top || 0));
-    // the big word: slams in at the start of the step, then holds
-    const title = id === 'ask' ? (th ? 'ทางไหนคือข้างล่าง?' : 'Which way is down?') : id === 'nomatch' ? (th ? 'ยังจับคู่ดาวไม่ได้' : 'No match yet') : st.title;
-    const k = this.calm ? 1 : E.back(seg(p, 0.12, 0.26)), a = seg(p, 0.1, 0.18) * (1 - seg(p, 0.94, 1));
-    let size = Math.min(56, W * 0.135);
-    g.font = `900 ${size}px Kanit, Anuphan, sans-serif`; const tw = g.measureText(title || '').width;
-    if (tw > W - 40) size *= (W - 40) / tw;           // long titles shrink to fit, never run off
-    g.save(); g.globalAlpha = a; g.translate(20, 92 + (this.o.top || 0)); g.scale(lerp(1.35, 1, k), lerp(1.35, 1, k));
-    g.font = `900 ${size}px Kanit, Anuphan, sans-serif`; g.fillStyle = INK; g.fillText(title || '', 0, 0); g.restore();
-    // the formula
-    if (st.formula) { g.globalAlpha = seg(p, 0.22, 0.32); g.font = '400 14px "Plex Mono", monospace'; g.fillStyle = DIM; g.fillText(st.formula, 20, 120 + (this.o.top || 0)); g.globalAlpha = 1; }
-    // the number that matters, big
-    const hero = this.hero(i);
-    if (hero) { g.globalAlpha = seg(p, 0.28, 0.4); g.font = `500 ${Math.min(30, W * 0.075)}px "Plex Mono", monospace`; g.fillStyle = ACC; g.fillText(hero, 20, this.h - 118); g.globalAlpha = 1; }
-    // one sentence
-    const text = id === 'ask' ? (th ? 'รูปนี้ไม่ได้บันทึกความเอียงของเครื่อง จึงหาจุดเหนือศีรษะไม่ได้ ชื่อดาวถูกต้อง แต่ยังบอกตำแหน่งไม่ได้' : 'This picture has no record of the phone’s tilt, so the zenith can’t be found. The star names are right, but there is no position.')
-      : id === 'nomatch' ? (th ? 'จุดในภาพยังไม่ตรงกับสามเหลี่ยมใดในแคตตาล็อก' : 'The dots did not match any catalogue triangle.') : st.text;
-    if (text) { g.globalAlpha = seg(p, 0.3, 0.42) * (1 - seg(p, 0.95, 1)); g.font = '400 15px Anuphan, system-ui, sans-serif'; g.fillStyle = INK; wrapText(g, text, 20, this.h - 88, W - 40, 21); g.globalAlpha = 1; }
-    if (this.T.simulated) { g.font = '500 11px Anuphan, sans-serif'; const s = th ? 'ข้อมูลจำลอง ไม่ใช่ผลจริง' : 'SIMULATED, not a real result'; const w = g.measureText(s).width + 12; g.strokeStyle = ACC; g.lineWidth = 1; g.strokeRect(80.5, 21.5 + (this.o.top || 0), w, 18); g.fillStyle = ACC; g.fillText(s, 86, 34.5 + (this.o.top || 0)); }
   }
 }
 
-function wrapText(g, text, x, y, maxW, lh) {
-  // Thai has no spaces between words: break at word boundaries (Intl.Segmenter), else by characters
-  const parts = typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter(getLang(), { granularity: 'word' }).segment(text)].map(x => x.segment) : [...text];
-  let line = '', yy = y;
-  for (const w of parts) {
-    const test = line + w;
-    if (g.measureText(test).width > maxW && line) { g.fillText(line.trim(), x, yy); yy += lh; line = w.trimStart(); } else line = test;
-  }
-  if (line) g.fillText(line.trim(), x, yy);
-}
+function lerpCam(a, b, t) { return { f: lerp(a.f, b.f, t), cx: a.cx, cy: a.cy, k1: lerp(a.k1 || 0, b.k1 || 0, t) }; }
 
 /* one textured triangle: the source triangle s0 s1 s2 of img onto the screen triangle d0 d1 d2 */
 function tex(g, img, s0, s1, s2, d0, d1, d2) {
@@ -670,21 +906,10 @@ function tex(g, img, s0, s1, s2, d0, d1, d2) {
   const a = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / den, b = ((v1 - v0) * (y2 - y0) - (v2 - v0) * (y1 - y0)) / den;
   const c = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / den, d = ((v2 - v0) * (x1 - x0) - (v1 - v0) * (x2 - x0)) / den;
   const e = u0 - a * x0 - c * y0, f = v0 - b * x0 - d * y0;
-  // grow the clip by half a pixel so the seams between triangles don't show
   const mx = (u0 + u1 + u2) / 3, my = (v0 + v1 + v2) / 3, gr = q => { const dx = q[0] - mx, dy = q[1] - my, l = Math.hypot(dx, dy) || 1; return [q[0] + dx / l * 0.6, q[1] + dy / l * 0.6]; };
   const [A, B, C] = [gr(d0), gr(d1), gr(d2)];
   g.save(); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.closePath(); g.clip();
-  g.transform(a, b, c, d, e, f); g.drawImage(img, 0, 0); g.restore();
-}
-
-/* the world coastline (data/world.bin) as rings of [lon, lat] */
-export async function loadWorld(url) {
-  const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf);
-  const n = dv.getUint32(4, true); let off = 8; const rings = [];
-  for (let r = 0; r < n; r++) {
-    const m = dv.getUint32(off, true); off += 4; const pts = [];
-    for (let k = 0; k < m; k++) { pts.push([dv.getInt16(off, true) / 150, dv.getInt16(off + 2, true) / 150]); off += 4; }
-    rings.push(pts);
-  }
-  return rings;
+  const sx = Math.max(0, Math.floor(Math.min(x0, x1, x2)) - 1), sy = Math.max(0, Math.floor(Math.min(y0, y1, y2)) - 1);
+  const sw = Math.min(img.width, Math.ceil(Math.max(x0, x1, x2)) + 1) - sx, sh = Math.min(img.height, Math.ceil(Math.max(y0, y1, y2)) + 1) - sy;
+  g.transform(a, b, c, d, e, f); if (sw > 0 && sh > 0) g.drawImage(img, sx, sy, sw, sh, sx, sy, sw, sh); g.restore();
 }
