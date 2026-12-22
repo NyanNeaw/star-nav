@@ -17,7 +17,7 @@ const assets = () => Promise.all([
 export function openMethod(trace, ctx = {}) {
   const root = $('filmRoot');
   root.className = 'method open';
-  root.innerHTML = `<div class="mchoose">
+  root.innerHTML = `<canvas class="mposter" aria-hidden="true"></canvas><div class="mchoose">
       <button class="rb mclose" data-x aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('close')}</button>
       <div class="mhead"><div class="k">${esc(t('method'))}</div><h2>${esc(t('methodFor'))}</h2>
         ${trace.simulated ? `<span class="tag">${esc(t('simulatedLong'))}</span>` : ''}</div>
@@ -30,6 +30,24 @@ export function openMethod(trace, ctx = {}) {
   const sb = root.querySelector('[data-steps]');
   if (sb) sb.onclick = async () => { const m = await import('./steps.js'); m.openSteps(trace, ctx, close); };
   root.querySelector('[data-film]').focus();
+  poster(root, trace, ctx);
+}
+/* behind the choice: a moment of this picture's own film (its dome, the Earth and the line overhead;
+   without a tilt the locked triangle; with no match the peaks), drifting into place once */
+async function poster(root, trace, ctx) {
+  const cv = root.querySelector('.mposter'), h = Math.round(root.querySelector('.mhead').getBoundingClientRect().top) - 6;
+  if (h < 160) { cv.remove(); return; }
+  cv.style.height = h + 'px';
+  const f = await makeFilm(cv, trace, ctx, { h, bare: true, calm: false });
+  if (!cv.isConnected) return;
+  const end = !f.ok ? 20 : f.tilt ? 46.6 : 41, len = calm() ? 0 : 2600, t0 = performance.now();
+  const step = now => {
+    if (!cv.isConnected) return;
+    const x = len ? Math.min(1, (now - t0) / len) : 1;
+    f.seek(end - 1.6 * (1 - x) ** 3); cv.classList.add('on');
+    if (x < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 let raf = 0, film = null;
@@ -53,7 +71,7 @@ async function prep(trace, ctx, opts) {
 /* the film: one unbroken shot */
 export async function makeFilm(canvas, trace, ctx, opts = {}) {
   const { w, h, dpr, map } = await prep(trace, ctx, opts);
-  const f = new Film(canvas, trace, ctx.frame || null, { calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0 });
+  const f = new Film(canvas, trace, ctx.frame || null, { calm: opts.calm ?? calm(), world, map, top: opts.top ?? 0, step: !!opts.step, bare: !!opts.bare });
   f.resize(w, h, dpr);
   return f;
 }
@@ -77,13 +95,16 @@ async function playFilm(trace, ctx, close, o = {}) {
     <div class="fctl">
       <button class="rb" data-x aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('close')}</button>
     </div>
-    <div class="fbar"><button class="rb" data-pp aria-label="${esc(t('pause'))}" title="${esc(t('pause'))}">${icon('pause')}</button><div class="fprog"><i></i></div></div>
+    <div class="fbar"><button class="rb" data-pp aria-label="${esc(t('pause'))}" title="${esc(t('pause'))}">${icon('pause')}</button><div class="fprog" role="slider" tabindex="0" aria-label="${esc(t('film'))}" aria-valuemin="0" aria-valuemax="100"></div></div>
     <div class="fend" hidden><button class="btn quiet" data-again>${icon('redo')}${esc(t('replay'))}</button><button class="btn primary" data-done>${esc(t('close'))}</button></div>`;
   const cv = root.querySelector('.fcv');
   film = await makeFilm(cv, trace, ctx, { top: safeTop() });
   const F = film;
   let t0 = performance.now(), paused = false, at = 0;
-  const pp = root.querySelector('[data-pp]'), bar = root.querySelector('.fprog i');
+  const pp = root.querySelector('[data-pp]'), bar = root.querySelector('.fprog');
+  // one piece per part of the film: they fill in turn; tap or drag to go to any moment
+  bar.innerHTML = F.parts.map(q => `<span style="flex:${(q.b - q.a).toFixed(2)}"><i></i></span>`).join('');
+  const fills = [...bar.querySelectorAll('i')], showBar = () => { F.parts.forEach((q, k) => { fills[k].style.width = `${100 * Math.max(0, Math.min(1, (at - q.a) / (q.b - q.a)))}%`; }); bar.setAttribute('aria-valuenow', String(Math.round(100 * at / F.duration))); };
   // If this device cannot keep up (5 of the last 30 frames missed their turn), draw
   // the film at a lower resolution, a step at a time: 2x, 1.5x, 1x. The shot is the same.
   let last = 0, gaps = [], lastDrop = 0;
@@ -96,7 +117,7 @@ async function playFilm(trace, ctx, close, o = {}) {
   const tick = now => {
     if (film !== F) return;
     if (!paused) { at = (now - t0) / 1000; keepUp(now); }
-    F.seek(at); bar.style.width = `${100 * Math.min(1, at / F.duration)}%`;
+    F.seek(at); showBar();
     if (at >= F.duration) { if (o.auto) setTimeout(() => film === F && close(), 1200); else root.querySelector('.fend').hidden = false; return; }
     raf = requestAnimationFrame(tick);
   };
@@ -105,6 +126,14 @@ async function playFilm(trace, ctx, close, o = {}) {
     pp.innerHTML = icon(paused ? 'play' : 'pause'); pp.setAttribute('aria-label', t(paused ? 'play' : 'pause'));
     if (!paused) raf = requestAnimationFrame(tick);
   };
+  const go = to => {
+    at = Math.max(0, Math.min(F.duration - 0.05, to)); t0 = performance.now() - at * 1000; root.querySelector('.fend').hidden = true;
+    F.seek(at); showBar(); if (!paused) { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+  };
+  const scrub = e => { const q = bar.getBoundingClientRect(); go((e.clientX - q.left) / q.width * F.duration); };
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); scrub(e); });
+  bar.addEventListener('pointermove', e => { if (bar.hasPointerCapture(e.pointerId)) scrub(e); });
+  bar.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 3 : e.key === 'ArrowLeft' ? -3 : 0; if (d) { e.preventDefault(); go(at + d); } });
   root.querySelector('[data-x]').onclick = close; root.querySelector('[data-done]').onclick = close;
   root.querySelector('[data-again]').onclick = () => { root.querySelector('.fend').hidden = true; t0 = performance.now(); at = 0; paused = false; raf = requestAnimationFrame(tick); };
   window.__film = F;    // the video script seeks this frame by frame

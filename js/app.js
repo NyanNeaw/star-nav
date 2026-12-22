@@ -1,6 +1,7 @@
 /* Star Nav: shoot, answer, map. One continuous space: the live sky fills the
    screen, the shot becomes the photo, the photo's stars light up, the answer
    rises over it, and (later) the sky becomes the map. */
+import { showPole } from './pole.js';
 import { t, setLang, getLang, applyStrings } from './i18n.js';
 import { $, esc, calm, icon, fillIcons, toast, dialog, ask, pullSheet, dist, dirName, latlon } from './ui.js';
 import { readExif, upFromAppleAccel, orientUp } from './exif.js';
@@ -118,16 +119,26 @@ function drawLights(now) {
     const m = ms[i], x = c.ox + m.x * c.s, y = c.oy + m.y * c.s;
     const k = Math.max(0, Math.min(1, (el - 450 * rank / Math.max(1, n)) / 300));
     if (k < 1) busy = true; if (k <= 0) return;
-    const e = 1 - (1 - k) ** 3, r = 7 + 16 * (1 - e);
-    g.globalAlpha = e * (m.confirmed ? 1 : 0.45);
-    g.strokeStyle = named.includes(i) ? acc : '#eceef0'; g.lineWidth = named.includes(i) ? 1.8 : 1.2;
+    const e = 1 - (1 - k) ** 3, hero = named.includes(i), r = (hero ? 7 : 4.5) + 16 * (1 - e);
+    g.globalAlpha = e * (hero ? 1 : m.confirmed ? 0.5 : 0.25);      // the named stars lead, the rest stay quiet
+    g.strokeStyle = hero ? acc : '#eceef0'; g.lineWidth = hero ? 1.8 : 1;
     g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
   });
+  // the names, brightest first: each takes the first free side of its star; one with no room is left out (it is in the list below)
   const kl = Math.max(0, Math.min(1, (el - 550) / 250)); if (kl < 1) busy = true;
   g.globalAlpha = kl; g.font = '500 14px Anuphan, system-ui, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  // what stands over the picture, in the picture's own place: on the answer screen it sits 16vh higher (.media in app.css)
+  const up = document.body.dataset.screen === 'answer' ? innerHeight * 0.16 : 0, back = $('ansBack').getBoundingClientRect();
+  const taken = [[0, 0, innerWidth, up + 4], [0, 0, Math.max(76, back.right + 8), Math.max(76, back.bottom + 8) + up],
+    [0, innerHeight - $('sheet').querySelector('.grab-area').offsetHeight - 16 - safeBottom() + up, innerWidth, innerHeight * 2]];      // above the screen, the back button's corner, the sheet at its first stop
+  for (const i of named) { const m = ms[i], x = c.ox + m.x * c.s, y = c.oy + m.y * c.s; taken.push([x - 8, y - 8, x + 8, y + 8]); }
   for (const i of named) {
-    const m = ms[i], x = c.ox + m.x * c.s + 12, y = c.oy + m.y * c.s;
-    g.strokeStyle = '#08090b'; g.lineWidth = 4; g.strokeText(m.name, x, y); g.fillStyle = '#eceef0'; g.fillText(m.name, x, y);
+    const m = ms[i], sx = c.ox + m.x * c.s, sy = c.oy + m.y * c.s, w = g.measureText(m.name).width;
+    for (const [x, y] of [[sx + 13, sy], [sx - 13 - w, sy], [sx - w / 2, sy - 19], [sx - w / 2, sy + 19]]) {
+      const q = [x - 3, y - 9, x + w + 3, y + 9];
+      if (q[0] < 6 || q[2] > innerWidth - 6 || taken.some(b => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1])) continue;
+      taken.push(q); g.strokeStyle = '#08090b'; g.lineWidth = 4; g.strokeText(m.name, x, y); g.fillStyle = '#eceef0'; g.fillText(m.name, x, y); break;
+    }
   }
   g.globalAlpha = 1;
   return busy;
@@ -141,6 +152,8 @@ addEventListener('resize', () => { drawFrame(); drawLights(performance.now() + 1
 
 /* ------------------------------------------------------------ camera */
 const sky = new Sky($('video'));
+// whenever the no-camera screen comes up, the stars around the pole come up behind it
+new MutationObserver(() => { if (!$('empty').hidden) showPole($('empty'), $('empty').querySelector('svg.big')); }).observe($('empty'), { attributes: true, attributeFilter: ['hidden'] });
 async function startCamera() {
   try {
     await sky.startVideo();
@@ -648,8 +661,8 @@ function panelSim(body) {
     `<div id="simSliders"></div><div class="set"><div>${esc(t('simGrid'))}</div><button class="switch" id="simGrid" role="switch" aria-checked="${simGrid}"><i></i></button></div>
     <div class="actions"><button class="btn primary" id="simRun" style="flex:1">${icon('play')}${esc(t('simRun'))}</button></div><div id="simOut"></div>`;
   const sliders = () => {
-    $('simSliders').innerHTML = SLIDERS.map(([k, lab, a, b, st]) => `<div class="sl"><label for="sl-${k}">${esc(t(lab))}<output id="o-${k}">${simVals[k]}</output></label><input type="range" id="sl-${k}" min="${a}" max="${b}" step="${st}" value="${simVals[k]}"></div>`).join('');
-    SLIDERS.forEach(([k]) => $('sl-' + k).addEventListener('input', e => { simVals[k] = +e.target.value; $('o-' + k).textContent = e.target.value; }));
+    $('simSliders').innerHTML = SLIDERS.map(([k, lab, a, b, st]) => `<div class="sl"><label for="sl-${k}">${esc(t(lab))}<output id="o-${k}">${simVals[k]}</output></label><input type="range" id="sl-${k}" min="${a}" max="${b}" step="${st}" value="${simVals[k]}" style="--p:${100 * (simVals[k] - a) / (b - a)}%"></div>`).join('');
+    SLIDERS.forEach(([k, , a, b]) => $('sl-' + k).addEventListener('input', e => { simVals[k] = +e.target.value; e.target.style.setProperty('--p', `${100 * (simVals[k] - a) / (b - a)}%`); $('o-' + k).textContent = e.target.value; }));
   };
   sliders();
   wireSeg(body, k => { simKind = k; simVals = { ...SIMP[k] }; sliders(); });

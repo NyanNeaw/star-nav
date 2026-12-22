@@ -79,11 +79,12 @@ body[data-screen=answer] #shade { opacity: .38; }
 #shutter { width: 86px; height: 86px; border-radius: 50%; border: 3px solid var(--ink); display: grid; place-items: center; position: relative; transition: transform .07s; }
 #shutter:active { transform: scale(.92); }
 #shutter i { width: 68px; height: 68px; border-radius: 50%; background: var(--acc); transition: transform .3s var(--spring), border-radius .3s; }
-#shutter.busy i { transform: scale(.5); border-radius: 30%; }
 #shutter svg.prog { position: absolute; inset: -3px; width: 86px; height: 86px; transform: rotate(-90deg); }
 #shutter svg.prog circle { fill: none; stroke: var(--acc); stroke-width: 3; stroke-dasharray: 260; stroke-dashoffset: 260; }
 #shutter .n { position: absolute; font: 500 26px var(--mono); color: var(--on-acc); }
 #shutter:disabled { opacity: .5; }
+#shutter.busy { opacity: 1; border-color: var(--line2); }      /* counting down: the number is what matters */
+#shutter.busy i { transform: scale(.66); }
 label.rb input { display: none; }
 
 /* ------------------------------------------------------------ the answer sheet */
@@ -153,7 +154,14 @@ label.rb input { display: none; }
 .sl { margin-bottom: 14px; }
 .sl label { display: flex; justify-content: space-between; font-size: 15px; color: var(--dim); }
 .sl output { font: 500 15px var(--mono); color: var(--ink); }
-input[type=range] { width: 100%; accent-color: var(--acc); height: 30px; }
+/* the filled part is a hard-edged two-colour fill, set by --p */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--acc) 0 0) 0 / var(--p, 0%) 100% no-repeat var(--line2); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--ink); border: 0; transition: transform .07s; }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line2); } input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--acc); }
+input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ink); }
+input[type=range]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 10px; }
 .simrow { display: flex; gap: 20px; margin: 14px 0; }
 .simrow span { color: var(--dim); font-size: 14px; display: block; }
 .simbig { font: 500 30px var(--mono); }
@@ -213,7 +221,7 @@ body[data-screen=map] #skyhud, body[data-screen=map] #sheet { display: none; }
 .mbox pre { font: 11px var(--mono); color: var(--dim); max-height: 30vh; overflow: auto; white-space: pre-wrap; }
 .mbtns { display: flex; gap: 10px; margin-top: 12px; } .mbtns .btn { flex: 1; height: 50px; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
-#toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 64px); transform: translate(-50%, -20px); opacity: 0; z-index: 70; background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 14px; font-size: 15px; font-weight: 500; pointer-events: none; transition: all .35s var(--spring); }
+#toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 64px); transform: translate(-50%, -20px); opacity: 0; z-index: 70; background: var(--chip); color: var(--ink); border: 1px solid var(--line2); white-space: nowrap; padding: 9px 16px; border-radius: 14px; font-size: 15px; font-weight: 500; pointer-events: none; transition: all .35s var(--spring); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ------------------------------------------------------------ red mode: everything red, the map and the film too */
@@ -270,7 +278,9 @@ body[data-cam=photo][data-screen=sky] #shutter { display: none; }
 .fctl { position: absolute; top: calc(var(--safe-t) + 10px); right: 14px; }
 .fbar { position: absolute; left: 14px; right: 14px; bottom: calc(var(--safe-b) + 14px); display: flex; align-items: center; gap: 12px; }
 .fbar .rb { width: 42px; height: 42px; }
-.fprog { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; } .fprog i { display: block; height: 100%; width: 0; background: var(--acc); }
+.fprog { flex: 1; height: 44px; display: flex; gap: 3px; align-items: center; touch-action: none; cursor: pointer; }
+.fprog span { height: 4px; min-width: 0; background: var(--line2); border-radius: 2px; overflow: hidden; } .fprog i { display: block; height: 100%; width: 0; background: var(--acc); }
+.fprog:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 8px; }
 .fend { position: absolute; left: 18px; right: 18px; bottom: calc(var(--safe-b) + 70px); display: flex; gap: 10px; } .fend .btn { flex: 1; }
 
 /* step by step */
@@ -344,3 +354,16 @@ body:not([data-screen=sky]) #empty { visibility: hidden; }
 .offst.ok { color: var(--ink); }
 .none { text-align: center; padding: 72px 24px 0; color: var(--dim); font-size: 15px; }
 .none svg { width: 44px; height: 44px; stroke-width: 1.3; margin-bottom: 14px; color: var(--faint); }
+
+/* ---------------------------------------------------------------- the look, second pass (D64) */
+/* the simulated tag keeps clear of the line under it: Thai vowels and tone marks stand tall */
+.ans > .tag, .mhead > .tag { display: table; margin-bottom: 10px; line-height: 1.5; }
+.sv-k { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; } .sv-k .tag { line-height: 1.5; }
+.ans .place { text-wrap: balance; }
+/* stars around the pole, behind the no-camera screen */
+#empty .pole { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#empty .box { position: relative; }
+/* a moment of the film behind the choice of film or steps */
+.mposter { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; transition: opacity .6s var(--soft); }
+.mposter.on { opacity: 1; }
+.mhead h2 { margin-bottom: 10px; }

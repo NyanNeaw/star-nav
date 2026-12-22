@@ -3,7 +3,7 @@
  "failedSolver": [],
  "rowsOnScreen": 101,
  "failedScreen": [],
- "filmChecks": 163,
+ "filmChecks": 169,
  "failedFilm": [],
  "noTiltEndsAsk": true,
  "errors": [],
@@ -3702,6 +3702,22 @@
   {
    "case": "demo shot 4/4",
    "part": "labels",
+   "what": "\"17.4852° N  101.7268° E\" → 17.4852",
+   "shown": 17.4852,
+   "want": "aLat",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
+   "what": "\"17.4852° N  101.7268° E\" → 101.7268",
+   "shown": 101.7268,
+   "want": "aLon",
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "labels",
    "what": "\"±1.35 กม. · 4 ภาพ\" → 1.35",
    "shown": 1.35,
    "want": "sigmaKm",
@@ -3811,6 +3827,42 @@
    "shown": 0.00003869587857567244,
    "want": 0,
    "tol": 0.001,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "the Sun is 50.1° under the horizon at the answer: night there",
+   "shown": -50.112027157511925,
+   "want": -50.11864959015054,
+   "tol": 0.05,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "and it is night",
+   "shown": 1,
+   "want": 1,
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "land where there is land (Loei, Cairo, Denver, Alice Springs, the South Pole)",
+   "shown": "11111",
+   "want": "11111",
+   "tol": 0,
+   "ok": true
+  },
+  {
+   "case": "demo shot 4/4",
+   "part": "earth",
+   "what": "sea where there is sea (Gulf of Thailand, mid Atlantic, mid Pacific, Indian Ocean, the North Pole)",
+   "shown": "00000",
+   "want": "00000",
+   "tol": 0,
    "ok": true
   },
   {

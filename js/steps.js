@@ -23,7 +23,7 @@ export async function openSteps(trace, ctx, close) {
     </div>`;
   const cv = root.querySelector('.sv-cv');
   const box = cv.getBoundingClientRect();
-  const film = await makeFilm(cv, trace, ctx, { w: box.width, h: box.height, top: 0 });
+  const film = await makeFilm(cv, trace, ctx, { w: box.width, h: box.height, top: 0, step: true });
   const steps = stepData(trace), ids = steps.map(s => s.id);
   if (trace.ok && !trace.shot) ids.push('ask');          // no tilt: stop at "which way is down?"
   if (!trace.ok) ids.push('nomatch');

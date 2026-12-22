@@ -26,6 +26,7 @@ export async function openMap(answer, c = {}) {
   if (!view) {
     view = new MapView($('mapcv'), data, c.places || null, { lang: getLang() });
     view.overlay = drawOverlay;
+    view.avoid = standing;
     view.onTap = (lon, lat) => setPin(lat, lon);
     $('mapBack').onclick = closeMap;
     $('mapMe').onclick = () => fit(true);
@@ -65,6 +66,16 @@ function closeMap() {
   ctx.back && ctx.back();
 }
 
+/* what stands on the map, as boxes the place names keep clear of: buttons, the line at the top, the card, the pin, the credit */
+function standing(v) {
+  const o = $('mapcv').getBoundingClientRect(), out = [[0, v.h - 30, 175, v.h]];
+  for (const id of ['mapBack', 'mapMe', 'mapRead', 'pinCard']) {
+    const el = $(id); if (id === 'pinCard' && (!pin || el.classList.contains('away'))) continue;
+    const q = el.getBoundingClientRect(); if (q.width) out.push([q.left - o.left - 6, q.top - o.top - 6, q.right - o.left + 6, q.bottom - o.top + 6]);
+  }
+  if (pin) { const [x, y] = v.screenOf(pin.lon, pin.lat); out.push([x - 11, y - 33, x + 11, y + 3]); }
+  return out;
+}
 /* the circle, the line and the pin */
 function drawOverlay(g, v) {
   if (!me) return;

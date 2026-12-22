@@ -114,8 +114,8 @@ export function nearestPlace(P, lat, lon, maxType = 3, maxKm = 60) {
 // zoom classes: 0 always, 1 from zoom 7.5, 2 from zoom 10.5
 const ZC = [0, 7.5, 10.5];
 export const MAP_STYLE = {
-  sea: '#06080b', land: '#111418', border: '#59626d', water: '#0b1a26',
-  roads: { 3: ['#6d757f', 1.6], 4: ['#555c66', 1.2], 5: ['#3d434b', 1], 6: ['#30353c', 0.9] }, rail: '#3b3f46',
+  sea: '#070a0e', land: '#12161a', border: '#6b7480', water: '#16344a',
+  roads: { 3: ['#8f969f', 1.8], 4: ['#666d77', 1.3], 5: ['#444b54', 1], 6: ['#343a41', 0.9] }, rail: '#454a52',
   label: '#c9ced4', labelDim: '#8a9098', halo: '#06080b', font: 'Anuphan, system-ui, sans-serif',
 };
 
@@ -228,7 +228,9 @@ export class MapView {
     for (const L of this.data.layers) {
       if (this.zoom < ZC[L.zc]) continue;
       if (L.kind === 0 && L.style === 5 && this.zoom < 8.5) continue;          // minor roads: from zoom 8.5
-      if (this.lite && L.kind === 0 && (L.style >= 5)) continue;                 // a backdrop (the film): main roads only
+      const minor = this.lite && L.kind === 0 && L.style >= 5;                    // a backdrop (the film): main roads only, the small ones as it comes down close
+      if (minor && this.zoom <= 10.6) continue;
+      g.globalAlpha = minor ? Math.min(1, this.zoom - 10.6) : 1;
       if (FAST && (L.kind === 1 || this.zoom >= 9)) {   // lines below zoom 9 go through the loop below: it skips points closer than 0.6 px
         // native paths built once per chunk, drawn through a transform: the per-point work stays out of JavaScript
         const ch = L._ch || (L._ch = chunks(L));
@@ -259,12 +261,18 @@ export class MapView {
         g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); g.setLineDash([]);
       }
     }
-    if (this.places && this.showLabels !== false) this._labels(vx0, vy0, vx1, vy1);
+    g.globalAlpha = 1;
     if (this.overlay) this.overlay(g, this);
+    // the names go over the overlay's circle and line, clear of whatever stands on the map (its buttons, the pin), and fade out before the sides
+    if (this.places && this.showLabels !== false) this.names(g, { edge: 18, avoid: this.avoid ? this.avoid(this) : [] });
   }
-  _labels(vx0, vy0, vx1, vy1) {
-    const P = this.places, g = this.g, S = this.style, z = this.zoom;
-    const maxType = Math.min(this.lite ? 1 : 3, z < 7 ? 0 : z < 9.5 ? 1 : z < 12.6 ? 2 : 3);   // a backdrop (the film) names towns only, so its words stay readable
+  /* the place names, onto g. o: avoid (boxes to stay clear of), alpha, edge (fade out within this many px of the
+     sides, so no name is cut off), top (none above it), dt (seconds since the frame before: names then fade in and out as
+     room comes and goes, instead of appearing at once) */
+  names(g, o = {}) {
+    const P = this.places, S = this.style, z = this.zoom, [vx0, vy0] = this.toMerc(-20, -20), [vx1, vy1] = this.toMerc(this.w + 20, this.h + 20);
+    const maxType = Math.min(this.lite ? (z > 11 ? 2 : 1) : 3, z < 7 ? 0 : z < 9.5 ? 1 : z < 12.6 ? 2 : 3);   // a backdrop (the film) names towns only until it is close, so its words stay readable
+    const a0 = o.alpha ?? 1;
     const cand = [];
     for (let i = 0; i < P.n; i++) {
       if (P.type[i] > maxType) continue;
@@ -274,11 +282,12 @@ export class MapView {
     }
     // bigger places first
     cand.sort((a, b) => P.type[a] - P.type[b] || P.pop[b] - P.pop[a]);
-    const taken = [];
+    const taken = (o.avoid || []).slice();
     let drawn = 0;
     g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const was = o.dt != null && this._names || new Map(), now = new Map(), step = o.dt != null ? o.dt / 0.3 : 1;
     for (const i of cand) {
-      if (drawn > 40) break;
+      if (drawn > 40 && !was.has(i)) continue;
       const [x, y] = this.toScreen(P.mx[i], P.my[i]);
       const big = P.type[i] <= Math.max(0, maxType - 1);
       const fs = big ? 14 : 12;
@@ -286,14 +295,21 @@ export class MapView {
       const txt = this.lang === 'th' ? P.th(i) : P.en(i);
       const w = g.measureText(txt).width;
       const box = [x + 6, y - fs * 0.7, x + 10 + w, y + fs * 0.7];
-      if (taken.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
-      taken.push([box[0] - 14, box[1] - 10, box[2] + 12, box[3] + 10]);
+      const room = drawn <= 40 && !taken.some(b => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+      const seen = Math.max(0, Math.min(1, (was.get(i) || 0) + (room ? step : -step)));
+      if (seen <= 0) continue;
+      now.set(i, seen);
+      const al = seen * (o.edge ? a0 * Math.max(0, Math.min(1, Math.min(x - 4, this.w - box[2], y - (o.top || 0), this.h - y) / o.edge)) : a0);
+      if (al <= 0.01) continue;
+      if (room) taken.push([box[0] - 14, box[1] - 10, box[2] + 12, box[3] + 10]);
+      g.globalAlpha = al;
       g.fillStyle = big ? S.label : S.labelDim;
       g.beginPath(); g.arc(x, y, big ? 2.6 : 2, 0, 7); g.fill();
       g.strokeStyle = S.halo; g.lineWidth = 3.5; g.strokeText(txt, x + 7, y);
       g.fillText(txt, x + 7, y);
-      drawn++;
+      if (room) drawn++;
     }
+    this._names = now; g.globalAlpha = 1;
   }
 
   /* ------------------------------------------------------------ gestures */

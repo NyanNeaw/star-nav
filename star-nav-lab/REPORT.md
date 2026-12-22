@@ -324,12 +324,13 @@ compared on video ([`videos/film-steps3-5-dome-vs-chart.mp4`](videos/film-steps3
 
 | Check | Script | Result |
 |---|---|---|
-| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 163 film checks (pixels, the whole-photo terrain, centroids, rotation, scale, lock, decoys, Earth, each shot's landing, the corrected points, the shrinking circle, the map fade, the step view's extras, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
+| Every method-view number equals the solver's | `shots/method_values.cjs` | 209 solver values, 101 rows on screen, 169 film checks (pixels, the whole-photo terrain, centroids, rotation, scale, lock, decoys, Earth, each shot's landing, the corrected points, the shrinking circle, the map fade, the step view's extras, every label, camera smoothness): 0 mismatches; no-tilt ends on the question (D44, D55) |
 | Saved result reopens offline with its method view | `shots/saved_offline.cjs` | pass: same coordinates, simulated tag kept, 63.2 s film with map |
 | Works offline, keeps the site's other caches | `shots/offline.cjs` | pass |
 | Loads with no errors | `shots/smoke.cjs` | pass |
 | An opened photo always has a way out (D62) | `shots/ways_out.cjs` | 17 checks, with the simulated camera and with none: shoot again, back to camera, see the result, start over, an unreadable file |
 | The Moon or a lamp is one blob, and a failed photo says why (D63) | `shots/glare.cjs` | 10 checks on SIMULATED pictures: a crescent is one blob with no stars left in it, the answer names the glare and the 2 other points, 2 points alone say "only 2", the demo sky with a crescent still solves (22 stars named). The 4 demo shots' star lists and the two real photos' results are unchanged |
+| Film labels never hop or pop (D64) | `shots/label_moves.cjs` | every frame at 60 fps, with and without a tilt: 0 hops, 0 pops |
 | Frame cost (proxy for 60 fps, D45, D60) | `shots/frame_cost.cjs` | at 2×: map p50 9.5–11.6 ms, p95 16–19 ms; film p50 10.4–13.4 ms, p95 25–33 ms (budget 16.7 ms; runs on this VM vary by about 30%), about 1,000–1,200 of 3,792 frames over. Played live with the resolution drop (`film_play.cjs`): 57.9–58.1 fps, 105–124 late frames of about 3,700; no-tilt 57.6–58.0 fps. Headless CPU drawing, not a phone. Real iPhone: T13 |
 | First download | the service worker's file list | 48 files, 5.19 MB (limit 15 MB) |
 | In-app speed test | `shots/bench_browser.cjs` | 169/200 answered, all correct, p50 2.9 ms, p99 186 ms |

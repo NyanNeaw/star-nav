@@ -213,6 +213,20 @@
     ck(cs, 'shot', 'turning: largest frame-to-frame change in speed / top speed', jump('r') / top('r'), 0, 0.03);
     ck(cs, 'shot', 'zoom: largest frame-to-frame change in speed / top speed', jump('z') / top('z'), 0, 0.03);
     ck(cs, 'shot', 'starts and ends at rest', speed[0].m + speed[0].r + speed.at(-1).m + speed.at(-1).r, 0, 1e-3);
+    // the light on the Earth: the Sun's height at the answer, from the film's own light, against a formula that shares no code with the app (Meeus ch. 25, low accuracy, 0.01°)
+    {
+      const r = Math.PI / 180, n = T.time.utcMs / 864e5 + 2440587.5 - 2451545, g = (357.52911 + 0.98560028 * n) * r, L = 280.46646 + 0.98564736 * n;
+      const lam = (L + 1.9146 * Math.sin(g) + 0.02 * Math.sin(2 * g) - 0.0057) * r, eps = (23.4393 - 3.56e-7 * n) * r;
+      const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+      const H = (280.46062 + 360.98564737 * n + f.aLon) * r - ra, alt = Math.asin(Math.sin(f.aLat * r) * Math.sin(dec) + Math.cos(f.aLat * r) * Math.cos(dec) * Math.cos(H)) / r;
+      const p = F.earthPt(f.aLat, f.aLon, F.gast), up = p.map((v, i) => v - F.earthPt(0, 0, 0, 0)[i]), l = Math.hypot(...up);
+      ck(cs, 'earth', `the Sun is ${(-alt).toFixed(1)}° under the horizon at the answer: night there`, Math.asin(dot(F.sun, up) / l) / r, alt, 0.05);
+      ck(cs, 'earth', 'and it is night', alt < 0 ? 1 : 0, 1, 0);
+      // what the ball shows under a point, against the coastline: five places on land, five at sea
+      const at = (la, lo) => { const c = Math.cos(la * r), v = [c * Math.cos(lo * r), c * Math.sin(lo * r), Math.sin(la * r)], s = Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]); let u = v[0] / s, w = v[1] / s; if (v[2] < 0) { const q = (1 - Math.abs(w)) * (u < 0 ? -1 : 1); w = (1 - Math.abs(u)) * (w < 0 ? -1 : 1); u = q; } return F.land[Math.min(1023, (w + 1) * 512 | 0) * 1024 + Math.min(1023, (u + 1) * 512 | 0)] > 127 ? 1 : 0; };
+      ck(cs, 'earth', 'land where there is land (Loei, Cairo, Denver, Alice Springs, the South Pole)', [[17.49, 101.73], [30, 31], [39.7, -105], [-23.7, 133.9], [-89.9, 0]].map(q => at(...q)).join(''), '11111', 0);
+      ck(cs, 'earth', 'sea where there is sea (Gulf of Thailand, mid Atlantic, mid Pacific, Indian Ocean, the North Pole)', [[10, 101.5], [30, -40], [0, -150], [-30, 80], [89.9, 0]].map(q => at(...q)).join(''), '00000', 0);
+    }
     // reduced motion: stills, one per part
     const Fc = await film(T, true); Fc.seek(1); const d1 = Fc.drawn.slice(); Fc.seek(2); const same = Fc.drawn.join() === d1.join();
     ck(cs, 'calm', 'reduced motion holds a still within a part', same ? 1 : 0, 1, 0);

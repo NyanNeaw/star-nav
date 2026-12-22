@@ -21,6 +21,8 @@
 import { pixelToRay, rayToPixel, kabsch } from './solve.js';
 import { getLang } from './i18n.js';
 import { droppedPairs, refractionExample } from './methoddata.js';
+import { landMap, drawGlobe } from './globe.js';
+import { starRGB } from './starcolor.js';
 
 /* ------------------------------------------------------------ vectors */
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -101,6 +103,19 @@ function glow(rgb) {
   gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.1, `rgba(${rgb},0.95)`); gr.addColorStop(0.22, `rgba(${rgb},0.35)`);
   gr.addColorStop(0.5, `rgba(${rgb},0.08)`); gr.addColorStop(1, `rgba(${rgb},0)`);
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+}
+/* the same glow in a star's own colour (its B−V), its core nearly white as the eye sees it: one per 0.2 of B−V */
+const tints = new Map();
+function starGlow(bv) {
+  const k = Math.round(clamp(bv ?? 0.6, -0.3, 1.7) * 5);
+  if (!tints.has(k)) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32), rgb = starRGB(k / 5), hot = rgb.map(v => Math.round(lerp(v, 255, 0.6)));
+    gr.addColorStop(0, `rgba(${hot},1)`); gr.addColorStop(0.1, `rgba(${hot},0.95)`); gr.addColorStop(0.2, `rgba(${rgb},0.45)`);
+    gr.addColorStop(0.5, `rgba(${rgb},0.11)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); tints.set(k, c);
+  }
+  return tints.get(k);
 }
 
 export class Film {
@@ -197,6 +212,9 @@ export class Film {
     this.glowW = glow('236,238,240'); this.glowA = glow('255,176,32');
     // the Earth turns to the moment of the shot: Greenwich apparent sidereal time
     this.gast = T.time ? T.time.gastDeg : 0;
+    // the ball itself, and where the Sun was (none in an older saved result: the ball is then evenly lit)
+    this.land = this.tilt && this.world && !this.o.bareEarth ? (this.world.land || (this.world.land = landMap(this.world))) : null;
+    this.sun = this.tilt && T.time?.sun ? norm(mxv(this.Hm, T.time.sun)) : null;
   }
 
   /* Every detection's own pixels and the picture's floor (T.peaks, js/trace.js),
@@ -295,6 +313,7 @@ export class Film {
       zenith: F.ra != null && L(`จุดเหนือศีรษะ · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`, `Straight overhead · α ${f(F.ra, 2)}° δ ${f(F.dec, 2)}°`),
       spin: F.gast != null && L(`เวลาถ่าย ${F.utc} UTC · โลกหมุน ${f(F.gast, 2)}°`, `Shot at ${F.utc} UTC · Earth turned ${f(F.gast, 2)}°`),
       here: F.lat != null && L(`${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')} · ภาพเดียว`, `${ns(F.lat, 'N', 'S')}  ${ns(F.lon, 'E', 'W')} · one shot`),
+      final: F.aLat != null && `${ns(F.aLat, 'N', 'S')}  ${ns(F.aLon, 'E', 'W')}`,
       circleOne: F.sigmaOne != null && L(`±${km(F.sigmaOne)} กม. · 1 ภาพ`, `±${km(F.sigmaOne)} km · 1 shot`),
       oneMore: L('หมุนเครื่องแล้วถ่ายเพิ่ม วงจะเล็กลง', 'Turn the phone and shoot again to shrink it'),
       others: F.nShots > 1 && L(`อีก ${F.nShots - 1} ภาพ · หันเครื่องไปทางอื่น`, `${F.nShots - 1} more shots · phone turned`),
@@ -501,9 +520,15 @@ export class Film {
   /* a star: a soft glow, softer and wider away from the focus (a gentle depth of field) */
   star(p, size, al, acc = false) {
     const s = this.P(p); if (!s || al <= 0) return null;
+    if (this.earthA > 0.01) { al *= 1 - this.earthA * this._behind(p); if (al <= 0.01) return null; }
     const blur = Math.min(1.5, Math.abs(s[2] - this.V.dist) / this.V.dist), r = size * (1 + blur * 0.9) * 3.2;
-    const g = this.g; g.globalAlpha = clamp(al / (1 + blur * 1.4)); g.drawImage(acc ? this.glowA : this.glowW, s[0] - r, s[1] - r, 2 * r, 2 * r); g.globalAlpha = 1;
+    const g = this.g; g.globalAlpha = clamp(al / (1 + blur * 1.4)); g.drawImage(acc === true ? this.glowA : acc || this.glowW, s[0] - r, s[1] - r, 2 * r, 2 * r); g.globalAlpha = 1;
     return s;
+  }
+  /* 1 when the Earth's ball stands between the camera and p */
+  _behind(p) {
+    const e = this.V.eye, d = sub(p, e), a = dot(d, d), o = [e[0], e[1] + RE, e[2]], b = dot(o, d), c = dot(o, o) - RE * RE * 0.985, q = b * b - a * c;
+    if (q <= 0) return 0; const t = (-b - Math.sqrt(q)) / a; return t > 0 && t < 0.999 ? 1 : 0;
   }
   ring(p, r, col, al, w = 1.4) { const s = this.P(p); if (!s || al <= 0) return null; const g = this.g; g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(s[0], s[1], r, 0, 7); g.stroke(); g.globalAlpha = 1; return s; }
   /* a small label beside what it names, with a short leader. Labels are placed
@@ -512,31 +537,65 @@ export class Film {
   label(p, text, al, o = {}) {
     if (!text || al <= 0.01) return;
     const s = Array.isArray(p) && p.length === 2 ? p : this.P(p); if (!s) return;
-    this.labels.push({ s, text, al, col: o.col || INK, dx: o.dx ?? 14, dy: o.dy ?? -14, size: o.size || 12 });
+    this.labels.push({ s, text, al, col: o.col || INK, dx: o.dx ?? 14, dy: o.dy ?? -14, size: o.size || (o.col === DIM ? 12 : 13) });
   }
-  _labels() {
-    const g = this.g, top = 64 + (this.o.top || 0), bot = this.h - 40, boxes = [];
+  /* A label keeps its side of the point while there is room; when it has to change sides, or make way for another,
+     the old one fades out where it stands and the new one fades in. That needs the frame before: after a jump in
+     time (a seek, a still) the labels simply stand where they belong. */
+  _labels(mapA = 0, t = 0) {
+    const g = this.g, step = !!this.o.step, top = (step ? 18 : 64) + (this.o.top || 0), bot = this.h - (step ? 16 : 40), boxes = [], put = [];
+    const sim = this.simBox(); if (sim) boxes.push(sim);
+    const was = this._lab || { t: -9, m: new Map(), ghosts: [] }, dt = t - was.t, flow = dt >= 0 && dt < 0.2 && !step && !this.o.calm, now = new Map(), ghosts = [];
+    const place = (L, [dx, dy], w, hh) => {
+      const [sx, sy] = L.s, x = clamp(dx < 0 ? sx + dx - w : sx + dx, 14, this.w - 14 - w), min = hh / 2 + 10;
+      // pushed in from the side of the screen, a plate can end up over the very point it names: it moves clear, above or below
+      const y = sy + (Math.abs(dy) < min ? lerp(dy, (dy < 0 ? -1 : 1) * min, clamp((Math.min(sx - x, x + w - sx) + 16) / 16)) : dy);
+      return { x, y, box: [x - 7, y - hh / 2, x + w + 7, y + hh / 2] };
+    };
     for (const L of this.labels) {
       const [sx, sy] = L.s;
       const al = L.al * clamp(Math.min(sx, this.w - sx, sy - top + 24, bot + 24 - sy) / 28);
       if (al <= 0.01) continue;
-      g.font = `500 ${L.size}px Anuphan, system-ui, sans-serif`; g.textBaseline = 'middle';
-      const w = g.measureText(L.text).width, hh = L.size + 10;
+      g.font = `500 ${L.size}px Anuphan, system-ui, sans-serif`;
+      const w = g.measureText(L.text).width, hh = L.size + 11;
+      const sides = [[L.dx, L.dy], [-L.dx, L.dy], [L.dx, -L.dy], [-L.dx, -L.dy], [L.dx, L.dy * 2.2 || 22], [-L.dx, -(L.dy * 2.2 || 22)]];
+      const old = flow ? was.m.get(L.text) : null, order = [0, 1, 2, 3, 4, 5]; if (old) order.sort((p, q) => (q === old.k) - (p === old.k));
       let pick = null;
-      for (const [dx, dy] of [[L.dx, L.dy], [-L.dx, L.dy], [L.dx, -L.dy], [-L.dx, -L.dy], [L.dx, L.dy * 2.2 || 22], [-L.dx, -(L.dy * 2.2 || 22)]]) {
-        const x = clamp(dx < 0 ? sx + dx - w : sx + dx, 10, this.w - 10 - w), y = sy + dy;
-        if (y < top || y > bot) continue;
-        const box = [x - 4, y - hh / 2, x + w + 4, y + hh / 2];
-        if (boxes.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
-        pick = { x, y, dx, dy, box }; break;
+      for (const k of order) {
+        const q = place(L, sides[k], w, hh);
+        if (q.y < top || q.y > bot || boxes.some(b => q.box[0] < b[2] && q.box[2] > b[0] && q.box[1] < b[3] && q.box[3] > b[1])) continue;
+        pick = { L, w, dx: sides[k][0], ...q, k }; break;
       }
       if (!pick) continue;
-      boxes.push(pick.box); this.drawn.push(L.text);
-      const { x, y, dx, dy } = pick;
-      g.globalAlpha = al * 0.55; g.strokeStyle = L.col; g.lineWidth = 1; g.beginPath();
-      g.moveTo(sx + Math.sign(dx) * 3, sy + Math.sign(dy) * 3); g.lineTo(dx < 0 ? x + w + 2 : x - 2, y); g.stroke();
-      g.globalAlpha = al; g.lineJoin = 'round'; g.strokeStyle = BG; g.lineWidth = 4; g.strokeText(L.text, x, y);
-      g.fillStyle = L.col; g.fillText(L.text, x, y);
+      const a = !flow ? 1 : old && old.k === pick.k ? Math.min(1, old.a + dt / 0.22) : 0;
+      if (old && old.k !== pick.k) ghosts.push(old);
+      now.set(L.text, { L, k: pick.k, a, w, hh, side: sides[pick.k], al });
+      boxes.push(pick.box); this.drawn.push(L.text); put.push({ ...pick, al: al * a });
+    }
+    if (flow) {
+      for (const [n, o] of was.m) if (!now.has(n)) ghosts.push(o);
+      for (const o of [...was.ghosts, ...ghosts]) {
+        const a = o.a - dt / 0.22; if (a <= 0 || o.al < 0.05) continue;
+        const cur = this.labels.find(q => q.text === o.L.text), L = cur ? { ...o.L, s: cur.s } : o.L;
+        put.unshift({ L, dx: o.side[0], ...place(L, o.side, o.w, o.hh), al: o.al * a });
+        if (was.ghosts.includes(o)) o.a = a;
+      }
+    }
+    this._lab = { t, m: now, ghosts: flow ? [...was.ghosts, ...ghosts.map(o => ({ ...o, a: o.a - dt / 0.22 }))].filter(o => o.a > 0) : [] };
+    this.boxes = boxes;
+    // the map's own names go in now, around the film's words
+    if (mapA > 0.01 && this.o.map && this.o.map.view.places) {
+      const mv = this.o.map.view;
+      mv.names(g, { avoid: [...boxes, ...this.keep, [this.w - 170, this.h - 26, this.w, this.h]], alpha: mapA, edge: 26, top: top - 34, dt: flow ? dt : null });
+    }
+    // each label on a small dark plate, tied to what it names by a short line
+    g.textBaseline = 'middle';
+    for (const { L, al, x, y, dx, box } of put) {
+      const [sx, sy] = L.s, ex = clamp(sx, box[0] + 6, box[2] - 6), ey = sy < box[1] ? box[1] : sy > box[3] ? box[3] : y;
+      const ax = sy >= box[1] && sy <= box[3] ? (dx < 0 ? box[2] : box[0]) : ex, d = Math.hypot(ax - sx, ey - sy);
+      if (d > 7) { g.globalAlpha = al * 0.7; g.strokeStyle = L.col; g.lineWidth = 1; g.beginPath(); g.moveTo(sx + (ax - sx) * 5 / d, sy + (ey - sy) * 5 / d); g.lineTo(ax, ey); g.stroke(); }
+      g.globalAlpha = al * 0.8; g.fillStyle = '#0b0d10'; g.beginPath(); g.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 6); g.fill();
+      g.globalAlpha = al; g.font = `500 ${L.size}px Anuphan, system-ui, sans-serif`; g.fillStyle = L.col; g.fillText(L.text, x, y + 0.5);
     }
     g.globalAlpha = 1;
   }
@@ -645,13 +704,14 @@ export class Film {
     const keep = this.g; this.g = g;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.fillStyle = BG; g.fillRect(0, 0, this.w, this.h);
-    this.drawn = []; this.labels = [];
+    this.drawn = []; this.labels = []; this.keep = [];
     this._cam(t);
     const tilt = this.tilt, ok = this.ok;
     // The rays, the triangles, the sky and the Earth keep their own clock, which runs 6.5 s behind the
     // film's since the whole-picture terrain (14 to 24.5 s) took the place of a 4 s pull-back.
     const tl = t - 6.5;
     this.camNow = !ok ? this.camF : tl < 31.4 ? this.camG : tl < 33.2 ? lerpCam(this.camG, this.camH, ramp(tl, 31.4, 32.4)) : lerpCam(this.camH, this.camF, ramp(tl, 33.2, 34.2));
+    this.earthA = tilt && ok ? ramp(tl, 35.0, 36.4) : 0;     // the Earth's ball hides what is behind it
     const mapA = this._mapAlpha(t);
     if (mapA < 1) {
       if (ok) this._sky(tl);
@@ -663,8 +723,7 @@ export class Film {
     }
     if (tilt) this._land(t, mapA);
     if (this.extra) this._extra(this.extra.id, this.extra.p, tl);
-    this._labels();
-    this._chrome(t, mapA);
+    if (this.o.bare) this.labels = []; else { this._labels(mapA, t); this._chrome(t, mapA); }
     this.g = keep;
   }
 
@@ -1039,9 +1098,9 @@ export class Film {
       const s = this.img[j], k = ramp(t, 18.8 + 1.8 * j / NR, 20.6 + 1.8 * j / NR);
       if (k <= 0) continue;
       const A = this.planePt(s[0], s[1], f), D = this.imgDir(j, this.camNow), O = [0, 0, 0];
-      const k1 = clamp(k / 0.28), k2 = clamp((k - 0.28) / 0.72);
-      this.line(A, lerp3(A, O, k1), INK, 0.8, 0.28 * rA);
-      if (k2 > 0) this.line(O, mul(D, k2), ACC, 0.8, 0.32 * rA);
+      const k1 = clamp(k / 0.28), k2 = clamp((k - 0.28) / 0.72), b = 1.7 - 1.15 * Math.sqrt(j / NR);   // brightest first: the brighter the star, the stronger its ray
+      this.line(A, lerp3(A, O, k1), INK, 0.8, 0.28 * b * rA);
+      if (k2 > 0) this.line(O, mul(D, k2), ACC, 0.7 + 0.4 * b, 0.3 * b * rA);
       if (k2 > 0 && k2 < 1) this.star(mul(D, k2), 1.1, 0.8 * rA, true);
     }
     // the lens
@@ -1097,16 +1156,21 @@ export class Film {
       const rr = lerp(14, 6, ramp(t, 30.5, 31.3));
       C3.forEach((p, i) => this.ring(p, rr, ACC, triA * ramp(t, 30.3, 30.7) * (1 - 0.5 * ramp(t, 34, 35)), 1.4));
       this.label(C3[0], this.txt.turn, triA * fade(t, 28.7, 30.9), { dx: 14, dy: -18, col: DIM });
-      const sx = C3.map(p => this.P(p)).filter(Boolean);
-      if (sx.length) { const r = sx.reduce((a, b) => (b[0] > a[0] ? b : a)); this.label([r[0], r[1]], this.txt.locked, triA * fade(t, 30.9, 33.4), { dx: 16, dy: 0, col: ACC }); }
+      // on the corner furthest right when it appears, and it stays on that one as the camera moves
+      const sx = C3.map(p => this.P(p)), dt = t - (this._lockT ?? -9); this._lockT = t;
+      if (!(dt >= 0 && dt < 0.2 && t > 30.9 && sx[this._lockI])) this._lockI = sx.reduce((m, q, i) => (q && (m < 0 || q[0] > sx[m][0]) ? i : m), -1);
+      if (this._lockI >= 0) { const r = sx[this._lockI]; this.label([r[0], r[1]], this.txt.locked, triA * fade(t, 30.9, 33.4), { dx: 16, dy: 0, col: ACC }); }
       C3.forEach((p, i) => this.label(p, T.stars[h.cat[i]]?.name, triA * fade(t, 31.1, 33.6) * (i ? 1 : 0.95), { dx: i === 1 ? -12 : 12, dy: 14, col: INK, size: 11 }));
       this.C3 = C3;
     }
     // then the whole catalogue turns the same way and locks onto the rest
     const fA = ramp(t, 31.4, 32.0) * (this.tilt ? 1 - 0.7 * ramp(t, 42.6, 44.2) - 0.3 * ramp(t, 43.6, 45) : 1);
     if (fA > 0.01) {
+      const eyeL = len(this.V.eye), eyeD = mul(this.V.eye, 1 / eyeL), outK = clamp((eyeL - 1.05) / 0.5);
       for (const i of this.field) {
-        const s = T.stars[i]; this.star(this.catDir(s.v, Xf), Math.max(0.7, 2.6 - s.mag * 0.38), fA * 0.9);
+        // its real colour and brightness; seen from outside, the near half of the dome steps back so the far half and the Earth read
+        const s = T.stars[i], p = this.catDir(s.v, Xf), near = outK > 0 ? outK * clamp((dot(p, eyeD) - 0.05) / 0.4) : 0;
+        this.star(p, clamp(3.3 - s.mag * 0.52, 0.62, 4), fA * clamp(1.12 - 0.13 * s.mag, 0.45, 1) * (1 - 0.4 * near), starGlow(s.bv));
       }
       const ringA = (this.tilt ? 1 - ramp(t, 36.6, 37.6) : 1);
       this.pairs.forEach((q, k) => { const on = ramp(t, 33.6 + 0.8 * k / this.pairs.length, 34.0 + 0.8 * k / this.pairs.length); if (on > 0) this.ring(this.imgDir(q.img, this.camNow), 4.2, ACC, on * 0.85 * ringA, 1.1); });
@@ -1149,8 +1213,15 @@ export class Film {
     const V = this.V, C = [0, -RE, 0], th = this.theta = this.gast * ramp(t, 38.4, 42.4);
     const dc = len(sub(V.eye, C)), cs = this.P(C);
     g.globalAlpha = eA;
+    let ball = false;
+    if (this.land && dc > RE * 1.0005 && cs) {
+      const c = Math.cos(th * D2R), n = Math.sin(th * D2R), H = this.Hm;      // world -> Earth-fixed: undo the horizon frame, then the turn
+      const B = [[0, 1, 2].map(k => H[k][0] * c + H[k][1] * n), [0, 1, 2].map(k => -H[k][0] * n + H[k][1] * c), [0, 1, 2].map(k => H[k][2])];
+      ball = drawGlobe(g, this.w, this.h, V, C, RE, B, this.land, this.sun, eA);
+    }
+    g.globalAlpha = eA;
     if (dc < RE * 1.0005 || !cs) { g.fillStyle = '#0a0d11'; g.fillRect(0, 0, this.w, this.h); }
-    else { const r = V.F * RE / Math.sqrt(Math.max(1e-12, dc * dc - RE * RE)) * (cs[3] * dc / V.F); g.fillStyle = '#0a0d11'; g.beginPath(); g.arc(cs[0], cs[1], r, 0, 7); g.fill(); g.strokeStyle = '#2c3138'; g.lineWidth = 1; g.stroke(); }
+    else if (!ball) { const r = V.F * RE / Math.sqrt(Math.max(1e-12, dc * dc - RE * RE)) * (cs[3] * dc / V.F); g.fillStyle = '#0a0d11'; g.beginPath(); g.arc(cs[0], cs[1], r, 0, 7); g.fill(); g.strokeStyle = '#2c3138'; g.lineWidth = 1; g.stroke(); }
     g.globalAlpha = 1;
     const vis = p => dot(sub(p, C), sub(V.eye, p)) > 0;
     const draw = (pts, col, w, al) => {
@@ -1158,8 +1229,8 @@ export class Film {
       for (const p of pts) { if (!vis(p)) { on = false; continue; } const s = this.P(p); if (!s) { on = false; continue; } if (on) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); on = true; }
       g.stroke(); g.globalAlpha = 1;
     };
-    for (let lat = -60; lat <= 60; lat += 30) draw(Array.from({ length: 73 }, (_, k) => this.earthPt(lat, k * 5, th)), '#1a1e24', 1, eA);
-    for (let lon = 0; lon < 360; lon += 30) draw(Array.from({ length: 37 }, (_, k) => this.earthPt(-90 + k * 5, lon, th)), '#1a1e24', 1, eA);
+    for (let lat = -60; lat <= 60; lat += 30) draw(Array.from({ length: 73 }, (_, k) => this.earthPt(lat, k * 5, th)), '#8b9097', 1, eA * 0.14);
+    for (let lon = 0; lon < 360; lon += 30) draw(Array.from({ length: 37 }, (_, k) => this.earthPt(-90 + k * 5, lon, th)), '#8b9097', 1, eA * 0.14);
     if (this.world) {   // the coastlines: unit vectors once, then one rotation and one stroke per frame
       if (!this.coast) {
         const n = this.world.reduce((s, r) => s + r.length, 0), e = new Float64Array(3 * n), start = new Uint8Array(n); let k = 0;
@@ -1168,7 +1239,7 @@ export class Film {
       }
       const c = Math.cos(th * D2R), sn = Math.sin(th * D2R), Rz = [[c, -sn, 0], [sn, c, 0], [0, 0, 1]], W = mm(this.Hm, Rz).map(r => r.map(x => x * RE));
       const { e, start, n } = this.coast, ex = V.eye, F = V.F, hw = this.w / 2, hh = this.h / 2;
-      g.globalAlpha = eA; g.strokeStyle = '#6a7079'; g.lineWidth = 1; g.beginPath(); let on = false, lx = 0, ly = 0;
+      g.globalAlpha = eA; g.strokeStyle = '#7d848d'; g.lineWidth = 0.8; g.beginPath(); let on = false, lx = 0, ly = 0;
       for (let k = 0; k < n; k++) {
         const x = e[3 * k], y = e[3 * k + 1], z = e[3 * k + 2];
         const qx = W[0][0] * x + W[0][1] * y + W[0][2] * z, qy = W[1][0] * x + W[1][1] * y + W[1][2] * z, qz = W[2][0] * x + W[2][1] * y + W[2][2] * z;   // from the Earth's centre
@@ -1244,12 +1315,12 @@ export class Film {
       const pxkm = this.V.F / this.V.dist * RE / EARTH_KM;
       const zoom = Math.log2(pxkm * 40075.017 * Math.cos(lat * D2R) / 256);
       mv.setView(lon, lat, zoom); if (mv._raf) { cancelAnimationFrame(mv._raf); mv._raf = 0; }
-      mv.draw();
+      mv.showLabels = false; mv.draw();
       g.globalAlpha = mapA; g.drawImage(this.o.map.cv, 0, 0, this.w, this.h); g.globalAlpha = 1;
     }
     if (F.lat == null) return;
     const front = p => dot(sub(p, C), sub(this.V.eye, p)) > 0;
-    const ringAt = (la, lo, r, col, al, w = 1.6) => { const p = this.earthPt(la, lo, th); if (front(p)) this.ring(p, r, col, al, w); return p; };
+    const ringAt = (la, lo, r, col, al, w = 1.6) => { const p = this.earthPt(la, lo, th); if (front(p)) { const s = this.ring(p, r, col, al, w); if (s) this.keep.push([s[0] - r - 3, s[1] - r - 3, s[0] + r + 3, s[1] + r + 3]); } return p; };
     const cv = this.more ? ramp(t, 56.4, 58.0) : 0;                     // the shared tilt error taken out
     // this shot: where its line lands
     const hereA = ramp(t, 45.1, 45.9);
@@ -1286,20 +1357,31 @@ export class Film {
       const [la, lo] = F.shots[i], [fa, fo] = F.fixed[i];
       const cla = lerp(la, fa, cv), clo = lerp(lo, fo, cv);
       if (cv > 0) this.line(this.earthPt(la, lo, th), this.earthPt(cla, clo, th), DIM, 1, 0.55 * trail);
-      last = ringAt(cla, clo, lerp(16, 5, k), INK, k);
+      const p = ringAt(cla, clo, lerp(16, 5, k), INK, k); if (i === Math.min(1, n - 2)) last = p;      // the words stay with one of them
     }
     if (cv > 0) this.line(this.earthPt(F.lat, F.lon, th), this.earthPt(me[0], me[1], th), DIM, 1, 0.55 * trail);
     if (last) this.label(last, this.txt.others, fade(t, 55.0, 56.8), { dx: 12, dy: -14, col: INK });
-    this.label(this.earthPt(F.aLat, F.aLon, th), this.txt.tilt, fade(t, 56.8, 59.6), { dx: 14, dy: 22, col: INK });
+    // the answer: its own point, and its coordinates
+    const A = this.earthPt(F.aLat, F.aLon, th), fin = ramp(t, 60.0, 61.2);
+    if (fin > 0) { this.star(A, 4, fin, true); this.label(A, this.txt.final, fin, { dx: 14, dy: 34, col: INK, size: 15 }); }
+    this.label(A, this.txt.tilt, fade(t, 56.8, 59.6), { dx: 14, dy: 22, col: INK });
   }
 
   /* ---------------------------------------------------------- what sits on top */
+  simText() { return this.L('ข้อมูลจำลอง ไม่ใช่ผลจริง', 'SIMULATED, not a real result'); }
+  /* where the simulated tag stands (the step view has its own, in the panel) */
+  simBox() {
+    if (!this.T.simulated || this.o.step) return null;
+    const g = this.g, y = 23.5 + (this.o.top || 0); g.font = '500 12px Anuphan, sans-serif';
+    return [16.5, y, 16.5 + Math.round(g.measureText(this.simText()).width) + 18, y + 23];
+  }
   _chrome(t, mapA) {
-    const g = this.g, top = this.o.top || 0;
-    if (this.T.simulated) {
-      g.font = '500 11px Anuphan, sans-serif'; g.textBaseline = 'middle';
-      const s = this.L('ข้อมูลจำลอง ไม่ใช่ผลจริง', 'SIMULATED, not a real result'), w = g.measureText(s).width + 12;
-      g.strokeStyle = ACC; g.lineWidth = 1; g.strokeRect(16.5, 24.5 + top, w, 18); g.fillStyle = ACC; g.fillText(s, 22, 34 + top);
+    const g = this.g;
+    const q = this.simBox();
+    if (q) {
+      const s = this.simText();
+      g.globalAlpha = 0.86; g.fillStyle = '#0b0d10'; g.beginPath(); g.roundRect(q[0], q[1], q[2] - q[0], q[3] - q[1], 8); g.fill(); g.globalAlpha = 1;
+      g.strokeStyle = ACC; g.lineWidth = 1; g.stroke(); g.font = '500 12px Anuphan, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = ACC; g.fillText(s, q[0] + 9, (q[1] + q[3]) / 2 + 0.5);
       this.drawn.push(s);
     }
     if (mapA > 0) {

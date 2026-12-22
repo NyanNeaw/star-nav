@@ -87,7 +87,7 @@ export function buildTrace({ m, det, ps, ptrace, ctx, catalog, s, shots, session
   // centre of the frame (apparent, of date)
   const Ra = A.mxm(ctx.npb, ps.R), axApp = [Ra[0][2], Ra[1][2], Ra[2][2]], [cra, cdec] = A.v2radec(axApp);   // the solver's final rotation, as the app reports it
   T.solve.centre = { ra: deg(cra), dec: deg(cdec) };
-  T.time = { utcMs: m.utcMs, dut1: ctx.dut1, dut1Known: ctx.dut1Known, ut1Ms: m.utcMs + ctx.dut1 * 1000, gastDeg: deg(ctx.gast), gmstDeg: deg(ctx.gmst), eqeqDeg: deg(ctx.eqeq), xpAs: ctx.xp / A.AS2R, ypAs: ctx.yp / A.AS2R };
+  T.time = { sun: vec(ctx.sunTrue), utcMs: m.utcMs, dut1: ctx.dut1, dut1Known: ctx.dut1Known, ut1Ms: m.utcMs + ctx.dut1 * 1000, gastDeg: deg(ctx.gast), gmstDeg: deg(ctx.gmst), eqeqDeg: deg(ctx.eqeq), xpAs: ctx.xp / A.AS2R, ypAs: ctx.yp / A.AS2R };
   // 8-11. the shot: gravity, refraction, the zenith, latitude and longitude
   if (s) {
     const st = s.strace;

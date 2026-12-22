@@ -569,3 +569,33 @@ catalogue has no planets), not checked: the photo has no time. `shots/glare.cjs`
 the page (a crescent with glow and two bright points saved as JPEG, the points alone, and the demo sky with the crescent, which
 still solves and names 22 stars): 10 checks, all passing. The user's photo is not in the repository (D3). Not tried on an iPhone.
 Cache `starnav-15`.
+
+**D64. A second look at everything on screen.** All 45 screens and 36 film stills were looked at again, and what was weak was
+fixed where it is drawn. The film is still the same single shot, with the same parts, times and camera. The solver's numbers are
+unchanged.
+
+The film:
+- **The Earth is a lit ball** (`js/globe.js`), not an outline. Land and sea come from `world.bin`; the light comes from where the
+  Sun really was at the moment of the shot (`time.sun` in the trace, the solver's own apparent Sun). Results saved before this
+  have no Sun direction, so their Earth is evenly lit. The night side is lifted enough to read the coast: that is a drawing choice.
+- **Stars have their own colour and brightness** (`js/starcolor.js`): B−V and magnitude from the catalogue. The hue is a little
+  stronger than the eye sees it, so it reads on a phone. Brighter stars throw stronger rays.
+- **Words sit on small dark plates**, and the map's place names keep clear of them. A label keeps its side while there is room.
+  When it has to move it fades over (0.22 s): before, labels hopped in one frame about 15 times. Place names fade the same way.
+- **The last frame shows the town**: small roads and villages come in as the map gets close, and the answer's coordinates are named.
+
+The app:
+- Star names on the photo take a free side of their star, and stay off the back button, the sheet and each other. One with no room
+  is left out (the full list is in the sheet). Unnamed matches are smaller and quieter.
+- The choice between film and steps has a moment of this photo's own film above it. The film's progress line is split by part, and
+  can be tapped, dragged or moved with the arrow keys.
+- The no-camera screen has the catalogue's stars around the north celestial pole, drawn as one hour of turning (`js/pole.js`). It
+  is a chart, not a photo.
+- The map has stronger roads and rivers, and names keep clear of the buttons, the card and the pin. The simulated tag no longer
+  touches the line under it, and the step view shows it once. The simulator's sliders are the app's own.
+
+Checked: `method_values` (209 solver values, 101 rows, 169 film checks). The 6 new ones cover the Sun's height at the answer
+against a formula that shares no code with the app (within 0.05°), night there, and land and sea at ten places. New
+`shots/label_moves.cjs`: no label hops or pops at 60 fps, with and without a tilt. `e2e`, `smoke`, `offline`, `saved_offline`,
+`ways_out` and `glare` pass. Frame cost and live play are the same as before within this machine's variation (film p50 11.4 ms,
+p95 25.8 ms; 58.6 fps live). Not tried on an iPhone. Cache `starnav-16`.
